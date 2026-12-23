@@ -4,9 +4,31 @@ import signal
 import app
 
 
-def test_macos_exit_quits_google_chrome(monkeypatch):
+def test_macos_exit_closes_only_app_tab_when_chrome_was_open(monkeypatch):
     calls = []
     monkeypatch.setattr(app, "_browser_quit_requested", False)
+    monkeypatch.setattr(app, "_chrome_was_running", True)
+    monkeypatch.setattr(app, "_browser_url", "http://127.0.0.1:7860/")
+    monkeypatch.setattr(app.sys, "platform", "darwin")
+    monkeypatch.setattr(
+        app.subprocess,
+        "run",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or SimpleNamespace(returncode=0, stderr=""),
+    )
+
+    app._quit_browser_on_exit()
+
+    args, kwargs = calls[0]
+    assert args[0] == ["osascript", "-e", args[0][2]]
+    assert "http://127.0.0.1:7860/" in args[0][2]
+    assert "close t" in args[0][2]
+    assert kwargs == {"check": False, "capture_output": True, "text": True, "timeout": 5}
+
+
+def test_macos_exit_quits_chrome_if_app_started_it(monkeypatch):
+    calls = []
+    monkeypatch.setattr(app, "_browser_quit_requested", False)
+    monkeypatch.setattr(app, "_chrome_was_running", False)
     monkeypatch.setattr(app.sys, "platform", "darwin")
     monkeypatch.setattr(
         app.subprocess,

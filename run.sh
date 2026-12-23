@@ -34,22 +34,14 @@ echo "Starting Agentic_Routing (Gradio)..."
 .venv/bin/python -u "$PWD/app.py" "$@" &
 app_pid=$!
 
-quit_browser() {
-    if [[ "$(uname -s)" == "Darwin" ]]; then
-        pkill -x "Google Chrome" >/dev/null 2>&1 || true
-    fi
-}
-
 handle_interrupt() {
     trap - INT TERM
     kill -INT "$app_pid" 2>/dev/null || true
     wait "$app_pid" 2>/dev/null || true
-    quit_browser
     exit 130
 }
 trap handle_interrupt INT TERM
 
 status=0
 wait "$app_pid" || status=$?
-quit_browser
 exit "$status"
