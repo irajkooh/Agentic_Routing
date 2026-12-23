@@ -31,4 +31,24 @@ if command -v lsof >/dev/null 2>&1; then
 fi
 
 echo "Starting Agentic_Routing (Gradio)..."
-exec .venv/bin/python -u "$PWD/app.py" "$@"
+server_pid=""
+cleanup() {
+    if [[ -n "$server_pid" ]]; then
+        kill "$server_pid" 2>/dev/null || true
+        wait "$server_pid" 2>/dev/null || true
+        server_pid=""
+    fi
+    if [[ "$(uname -s)" == "Darwin" ]] && command -v osascript >/dev/null 2>&1; then
+        osascript -e 'tell application "Google Chrome" to quit' >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT INT TERM
+
+.venv/bin/python -u "$PWD/app.py" "$@" &
+server_pid=$!
+set +e
+wait "$server_pid"
+status=$?
+set -e
+server_pid=""
+exit "$status"

@@ -28,7 +28,7 @@ PYTHON=python3.12 bash setup.sh
 bash run.sh
 ```
 
-The launcher stops an older copy of this app on its configured port, then opens the local app in your browser automatically. It starts at http://127.0.0.1:7860 and moves to another available port if needed. No API keys needed. To stop, press Ctrl+C.
+The launcher stops an older copy of this app on its configured port, then opens the local app in Chrome automatically. It starts at http://127.0.0.1:7860 and moves to another available port if needed. Press Ctrl+C to stop the app; the launcher then quits Chrome, including its other open windows. No API keys needed.
 For subsequent launches simply run `bash ~/ik/Codex/Agentic_Routing/run.sh` from any directory.
 The launcher uses the local virtual environment without manual activation. The setup creates
 `.env` from `.env.example` if missing; the archive contains no credentials or virtual environment.
