@@ -4,6 +4,7 @@ import plistlib
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 from Frontend.gradio_ui import create_ui
 from Agents.tools import solve_routing
@@ -11,6 +12,7 @@ from Plots.plot_manager import save_run_plots
 
 demo=create_ui()
 _dock_snapshot = None
+_dock_monitor_stop = None
 
 def _dock_chrome_guids(prefs):
     result = {}
@@ -75,6 +77,18 @@ def _remove_app_created_dock_entry():
         print(f"Could not remove the app-created Dock entry: {exc}", file=sys.stderr, flush=True)
 
 
+def _monitor_app_dock_entries(stop_event):
+    """Remove new Chrome Dock entries shortly after Chrome adds them."""
+    while not stop_event.wait(0.5):
+        _remove_app_created_dock_entry()
+
+
+def _stop_dock_monitor_and_cleanup():
+    if _dock_monitor_stop is not None:
+        _dock_monitor_stop.set()
+    _remove_app_created_dock_entry()
+
+
 def _handle_interrupt(signum, frame):
     _quit_browser_on_exit()
     raise KeyboardInterrupt
@@ -82,7 +96,15 @@ def _handle_interrupt(signum, frame):
 
 if __name__=="__main__":
     _dock_snapshot = _capture_dock_snapshot()
-    atexit.register(_remove_app_created_dock_entry)
+    atexit.register(_stop_dock_monitor_and_cleanup)
+    if _dock_snapshot is not None:
+        _dock_monitor_stop = threading.Event()
+        threading.Thread(
+            target=_monitor_app_dock_entries,
+            args=(_dock_monitor_stop,),
+            name="dock-entry-cleanup",
+            daemon=True,
+        ).start()
     plot_dir, _ = save_run_plots(solve_routing(), kind="startup")
     print(f"Baseline plots saved to {plot_dir}", flush=True)
     demo.queue(default_concurrency_limit=2).launch(
