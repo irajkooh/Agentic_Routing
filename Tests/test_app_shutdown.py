@@ -1,66 +1,41 @@
-from types import SimpleNamespace
-import signal
-
 import app
 
 
-def test_macos_exit_closes_only_app_tab_when_chrome_was_open(monkeypatch):
-    calls = []
-    monkeypatch.setattr(app, "_browser_quit_requested", False)
-    monkeypatch.setattr(app, "_chrome_was_running", True)
-    monkeypatch.setattr(app, "_browser_url", "http://127.0.0.1:7860/")
-    monkeypatch.setattr(app.sys, "platform", "darwin")
-    monkeypatch.setattr(
-        app.subprocess,
-        "run",
-        lambda *args, **kwargs: calls.append((args, kwargs)) or SimpleNamespace(returncode=0, stderr=""),
-    )
-
-    app._quit_browser_on_exit()
-
-    args, kwargs = calls[0]
-    assert args[0] == ["osascript", "-e", args[0][2]]
-    assert 'URL of t) is "http://127.0.0.1:7860/"' in args[0][2]
-    assert "close t" in args[0][2]
-    assert kwargs == {"check": False, "capture_output": True, "text": True, "timeout": 5}
+def _dock_app(guid, bundle):
+    return {
+        "GUID": guid,
+        "tile-data": {"bundle-identifier": bundle, "file-label": bundle},
+    }
 
 
-def test_macos_exit_quits_chrome_if_app_started_it(monkeypatch):
-    calls = []
-    monkeypatch.setattr(app, "_browser_quit_requested", False)
-    monkeypatch.setattr(app, "_chrome_was_running", False)
-    monkeypatch.setattr(app.sys, "platform", "darwin")
-    monkeypatch.setattr(
-        app.subprocess,
-        "run",
-        lambda *args, **kwargs: calls.append((args, kwargs)) or SimpleNamespace(returncode=0, stderr=""),
-    )
+def test_cleanup_removes_only_chrome_entries_added_during_run():
+    baseline = {
+        "persistent-apps": {"chrome-pinned"},
+        "persistent-others": set(),
+        "recent-apps": {"chrome-old"},
+    }
+    prefs = {
+        "persistent-apps": [
+            _dock_app("chrome-pinned", "com.google.Chrome"),
+            _dock_app("other-pin", "com.example.Other"),
+        ],
+        "persistent-others": [],
+        "recent-apps": [
+            _dock_app("chrome-old", "com.google.Chrome"),
+            _dock_app("chrome-added", "com.google.Chrome"),
+        ],
+    }
 
-    app._quit_browser_on_exit()
+    changed = app._remove_new_chrome_dock_entries(prefs, baseline)
 
-    assert calls == [(
-        (["pkill", "-x", "Google Chrome"],),
-        {"check": False, "capture_output": True, "text": True, "timeout": 5},
-    )]
-
-
-def test_non_macos_exit_does_not_call_browser_control(monkeypatch):
-    monkeypatch.setattr(app, "_browser_quit_requested", False)
-    monkeypatch.setattr(app.sys, "platform", "linux")
-    monkeypatch.setattr(app.subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError()))
-
-    app._quit_browser_on_exit()
+    assert changed is True
+    assert [item["GUID"] for item in prefs["persistent-apps"]] == ["chrome-pinned", "other-pin"]
+    assert [item["GUID"] for item in prefs["recent-apps"]] == ["chrome-old"]
 
 
-def test_interrupt_requests_browser_shutdown(monkeypatch):
-    calls = []
-    monkeypatch.setattr(app, "_quit_browser_on_exit", lambda: calls.append(True))
+def test_cleanup_leaves_existing_dock_entries_unchanged():
+    prefs = {"persistent-apps": [_dock_app("chrome-pinned", "com.google.Chrome")]}
+    baseline = {"persistent-apps": {"chrome-pinned"}, "persistent-others": set(), "recent-apps": set()}
 
-    try:
-        app._handle_interrupt(signal.SIGINT, None)
-    except KeyboardInterrupt:
-        pass
-    else:
-        raise AssertionError("Ctrl+C handler must interrupt the app")
-
-    assert calls == [True]
+    assert app._remove_new_chrome_dock_entries(prefs, baseline) is False
+    assert prefs["persistent-apps"][0]["GUID"] == "chrome-pinned"
