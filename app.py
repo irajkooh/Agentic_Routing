@@ -1,7 +1,7 @@
 import os
 from Frontend.gradio_ui import create_ui
 from Agents.tools import solve_routing
-from Plots_.plot_manager import save_run_plots
+from Plots.plot_manager import save_run_plots
 
 demo=create_ui()
 

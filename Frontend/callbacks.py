@@ -6,7 +6,7 @@ from Agents.tools import solve_routing
 from Helpers.data_loader import load_inputs
 from Helpers.export_utils import export_solution
 from Frontend.visualizations import network_plot,capacity_plot
-from Plots_.plot_manager import save_run_plots
+from Plots.plot_manager import save_run_plots
 
 ROUTE_COLUMNS=["Origin","Destination","Path","Passengers","Cost/person","Hours/person","Expected delayed legs/person"]
 

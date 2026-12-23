@@ -1,7 +1,7 @@
 import json
 import zipfile
 from Agents.tools import solve_routing
-from Plots_.plot_manager import save_run_plots
+from Plots.plot_manager import save_run_plots
 
 def test_plots_per_run(tmp_path):
     s=solve_routing()
