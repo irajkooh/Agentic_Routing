@@ -30,7 +30,13 @@ def _dock_chrome_guids(prefs):
 def _remove_new_chrome_dock_entries(prefs, baseline, keep_one=False):
     changed = False
     kept_one = False
-    for key, existing_guids in baseline.items():
+    # Keep the temporary app entry in Dock's recent-app area when possible.
+    # This leaves the user's pinned-app ordering untouched.
+    ordered_keys = ("recent-apps", "persistent-others", "persistent-apps")
+    for key in ordered_keys:
+        if key not in baseline:
+            continue
+        existing_guids = baseline[key]
         kept = []
         for item in prefs.get(key, []):
             data = item.get("tile-data", {}) if isinstance(item, dict) else {}

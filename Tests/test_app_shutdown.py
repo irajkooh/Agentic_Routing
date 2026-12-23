@@ -54,12 +54,13 @@ def test_live_cleanup_keeps_one_new_chrome_entry_until_shutdown():
 
     assert app._remove_new_chrome_dock_entries(prefs, baseline, keep_one=True) is True
     remaining = [
-        item["GUID"]
+        (key, item["GUID"])
         for key in baseline
         for item in prefs.get(key, [])
         if item.get("tile-data", {}).get("bundle-identifier") == "com.google.Chrome"
     ]
     assert len(remaining) == 1
+    assert remaining[0][0] == "recent-apps"
 
     assert app._remove_new_chrome_dock_entries(prefs, baseline, keep_one=False) is True
     assert all(not prefs.get(key) for key in baseline)
