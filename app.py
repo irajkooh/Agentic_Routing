@@ -19,7 +19,7 @@ def _close_app_tabs():
         'tell application id "com.google.Chrome"',
         'repeat with w in windows',
         'repeat with t in (tabs of w)',
-        f'if (URL of t) starts with "{url}" then close t',
+        f'if (URL of t) is "{url}" then close t',
         'end repeat',
         'end repeat',
         'end tell',

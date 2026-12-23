@@ -20,7 +20,7 @@ def test_macos_exit_closes_only_app_tab_when_chrome_was_open(monkeypatch):
 
     args, kwargs = calls[0]
     assert args[0] == ["osascript", "-e", args[0][2]]
-    assert "http://127.0.0.1:7860/" in args[0][2]
+    assert 'URL of t) is "http://127.0.0.1:7860/"' in args[0][2]
     assert "close t" in args[0][2]
     assert kwargs == {"check": False, "capture_output": True, "text": True, "timeout": 5}
 
