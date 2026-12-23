@@ -27,8 +27,9 @@ def _dock_chrome_guids(prefs):
     return result
 
 
-def _remove_new_chrome_dock_entries(prefs, baseline):
+def _remove_new_chrome_dock_entries(prefs, baseline, keep_one=False):
     changed = False
+    kept_one = False
     for key, existing_guids in baseline.items():
         kept = []
         for item in prefs.get(key, []):
@@ -36,7 +37,11 @@ def _remove_new_chrome_dock_entries(prefs, baseline):
             is_chrome = data.get("bundle-identifier") == "com.google.Chrome"
             is_new = item.get("GUID") not in existing_guids if isinstance(item, dict) else False
             if is_chrome and is_new:
-                changed = True
+                if keep_one and not kept_one:
+                    kept.append(item)
+                    kept_one = True
+                else:
+                    changed = True
             else:
                 kept.append(item)
         prefs[key] = kept
@@ -53,7 +58,7 @@ def _capture_dock_snapshot():
     return _dock_chrome_guids(plistlib.loads(raw))
 
 
-def _remove_app_created_dock_entry():
+def _remove_app_created_dock_entry(keep_one=False):
     """Remove only Chrome Dock entries created during this app run."""
     if sys.platform != "darwin" or _dock_snapshot is None:
         return
@@ -63,7 +68,7 @@ def _remove_app_created_dock_entry():
             check=True, capture_output=True,
         ).stdout
         prefs = plistlib.loads(raw)
-        if not _remove_new_chrome_dock_entries(prefs, _dock_snapshot):
+        if not _remove_new_chrome_dock_entries(prefs, _dock_snapshot, keep_one=keep_one):
             return
         with tempfile.NamedTemporaryFile(suffix=".plist", delete=False) as file:
             temp_path = Path(file.name)
@@ -78,9 +83,9 @@ def _remove_app_created_dock_entry():
 
 
 def _monitor_app_dock_entries(stop_event):
-    """Remove new Chrome Dock entries shortly after Chrome adds them."""
+    """Keep at most one new Chrome Dock entry while the app is running."""
     while not stop_event.wait(0.5):
-        _remove_app_created_dock_entry()
+        _remove_app_created_dock_entry(keep_one=True)
 
 
 def _stop_dock_monitor_and_cleanup():

@@ -39,3 +39,27 @@ def test_cleanup_leaves_existing_dock_entries_unchanged():
 
     assert app._remove_new_chrome_dock_entries(prefs, baseline) is False
     assert prefs["persistent-apps"][0]["GUID"] == "chrome-pinned"
+
+
+def test_live_cleanup_keeps_one_new_chrome_entry_until_shutdown():
+    baseline = {"persistent-apps": set(), "persistent-others": set(), "recent-apps": set()}
+    prefs = {
+        "persistent-apps": [_dock_app("chrome-new", "com.google.Chrome")],
+        "persistent-others": [],
+        "recent-apps": [
+            _dock_app("chrome-extra-1", "com.google.Chrome"),
+            _dock_app("chrome-extra-2", "com.google.Chrome"),
+        ],
+    }
+
+    assert app._remove_new_chrome_dock_entries(prefs, baseline, keep_one=True) is True
+    remaining = [
+        item["GUID"]
+        for key in baseline
+        for item in prefs.get(key, [])
+        if item.get("tile-data", {}).get("bundle-identifier") == "com.google.Chrome"
+    ]
+    assert len(remaining) == 1
+
+    assert app._remove_new_chrome_dock_entries(prefs, baseline, keep_one=False) is True
+    assert all(not prefs.get(key) for key in baseline)
