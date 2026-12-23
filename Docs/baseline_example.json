@@ -1,0 +1,382 @@
+{
+  "plan": "Use the explicit scenario controls to optimize the synthetic network.",
+  "solution": {
+    "status": "OPTIMAL",
+    "allocations": [
+      {
+        "route_id": 1,
+        "origin": "ORD",
+        "destination": "LAX",
+        "path": [
+          "ORD",
+          "DFW",
+          "LAX"
+        ],
+        "cost": 250.0,
+        "hours": 6.5,
+        "risk": 0.2,
+        "score": 0.4325,
+        "legs": [
+          [
+            "ORD",
+            "DFW"
+          ],
+          [
+            "DFW",
+            "LAX"
+          ]
+        ],
+        "passengers": 120
+      },
+      {
+        "route_id": 2,
+        "origin": "ORD",
+        "destination": "SFO",
+        "path": [
+          "ORD",
+          "ATL",
+          "SFO"
+        ],
+        "cost": 280.0,
+        "hours": 8.0,
+        "risk": 0.75,
+        "score": 0.5549999999999999,
+        "legs": [
+          [
+            "ORD",
+            "ATL"
+          ],
+          [
+            "ATL",
+            "SFO"
+          ]
+        ],
+        "passengers": 80
+      },
+      {
+        "route_id": 5,
+        "origin": "ORD",
+        "destination": "SEA",
+        "path": [
+          "ORD",
+          "DFW",
+          "SEA"
+        ],
+        "cost": 280.0,
+        "hours": 7.5,
+        "risk": 0.30000000000000004,
+        "score": 0.49750000000000005,
+        "legs": [
+          [
+            "ORD",
+            "DFW"
+          ],
+          [
+            "DFW",
+            "SEA"
+          ]
+        ],
+        "passengers": 60
+      },
+      {
+        "route_id": 6,
+        "origin": "JFK",
+        "destination": "LAX",
+        "path": [
+          "JFK",
+          "ATL",
+          "LAX"
+        ],
+        "cost": 300.0,
+        "hours": 8.5,
+        "risk": 0.75,
+        "score": 0.5874999999999999,
+        "legs": [
+          [
+            "JFK",
+            "ATL"
+          ],
+          [
+            "ATL",
+            "LAX"
+          ]
+        ],
+        "passengers": 130
+      },
+      {
+        "route_id": 7,
+        "origin": "JFK",
+        "destination": "LAX",
+        "path": [
+          "JFK",
+          "DFW",
+          "LAX"
+        ],
+        "cost": 290.0,
+        "hours": 8.0,
+        "risk": 0.25,
+        "score": 0.515,
+        "legs": [
+          [
+            "JFK",
+            "DFW"
+          ],
+          [
+            "DFW",
+            "LAX"
+          ]
+        ],
+        "passengers": 20
+      },
+      {
+        "route_id": 9,
+        "origin": "JFK",
+        "destination": "SFO",
+        "path": [
+          "JFK",
+          "DFW",
+          "SFO"
+        ],
+        "cost": 300.0,
+        "hours": 8.5,
+        "risk": 0.3,
+        "score": 0.5425,
+        "legs": [
+          [
+            "JFK",
+            "DFW"
+          ],
+          [
+            "DFW",
+            "SFO"
+          ]
+        ],
+        "passengers": 100
+      },
+      {
+        "route_id": 10,
+        "origin": "JFK",
+        "destination": "SEA",
+        "path": [
+          "JFK",
+          "ATL",
+          "SEA"
+        ],
+        "cost": 330.0,
+        "hours": 9.0,
+        "risk": 0.85,
+        "score": 0.6399999999999999,
+        "legs": [
+          [
+            "JFK",
+            "ATL"
+          ],
+          [
+            "ATL",
+            "SEA"
+          ]
+        ],
+        "passengers": 10
+      },
+      {
+        "route_id": 11,
+        "origin": "JFK",
+        "destination": "SEA",
+        "path": [
+          "JFK",
+          "DFW",
+          "SEA"
+        ],
+        "cost": 320.0,
+        "hours": 9.0,
+        "risk": 0.35,
+        "score": 0.58,
+        "legs": [
+          [
+            "JFK",
+            "DFW"
+          ],
+          [
+            "DFW",
+            "SEA"
+          ]
+        ],
+        "passengers": 80
+      },
+      {
+        "route_id": 13,
+        "origin": "BOS",
+        "destination": "LAX",
+        "path": [
+          "BOS",
+          "DFW",
+          "LAX"
+        ],
+        "cost": 300.0,
+        "hours": 8.0,
+        "risk": 0.25,
+        "score": 0.525,
+        "legs": [
+          [
+            "BOS",
+            "DFW"
+          ],
+          [
+            "DFW",
+            "LAX"
+          ]
+        ],
+        "passengers": 80
+      },
+      {
+        "route_id": 15,
+        "origin": "BOS",
+        "destination": "SFO",
+        "path": [
+          "BOS",
+          "DFW",
+          "SFO"
+        ],
+        "cost": 310.0,
+        "hours": 8.5,
+        "risk": 0.3,
+        "score": 0.5525,
+        "legs": [
+          [
+            "BOS",
+            "DFW"
+          ],
+          [
+            "DFW",
+            "SFO"
+          ]
+        ],
+        "passengers": 70
+      },
+      {
+        "route_id": 16,
+        "origin": "BOS",
+        "destination": "SEA",
+        "path": [
+          "BOS",
+          "ATL",
+          "SEA"
+        ],
+        "cost": 340.0,
+        "hours": 9.5,
+        "risk": 0.9,
+        "score": 0.6675,
+        "legs": [
+          [
+            "BOS",
+            "ATL"
+          ],
+          [
+            "ATL",
+            "SEA"
+          ]
+        ],
+        "passengers": 50
+      }
+    ],
+    "partial": false,
+    "optimal": true
+  },
+  "validation": {
+    "valid": true,
+    "errors": [],
+    "served": 800,
+    "demand": 800,
+    "unserved": 0,
+    "total_cost": 235600.0,
+    "mean_hours": 8.13,
+    "expected_delayed_legs": 357.0,
+    "capacity": [
+      {
+        "flight": "ORD \u2192 ATL",
+        "used": 80,
+        "available": 180,
+        "original": 180
+      },
+      {
+        "flight": "ORD \u2192 DFW",
+        "used": 180,
+        "available": 180,
+        "original": 180
+      },
+      {
+        "flight": "JFK \u2192 ATL",
+        "used": 140,
+        "available": 220,
+        "original": 220
+      },
+      {
+        "flight": "JFK \u2192 DFW",
+        "used": 200,
+        "available": 200,
+        "original": 200
+      },
+      {
+        "flight": "BOS \u2192 ATL",
+        "used": 50,
+        "available": 180,
+        "original": 180
+      },
+      {
+        "flight": "BOS \u2192 DFW",
+        "used": 150,
+        "available": 150,
+        "original": 150
+      },
+      {
+        "flight": "ATL \u2192 LAX",
+        "used": 130,
+        "available": 220,
+        "original": 220
+      },
+      {
+        "flight": "ATL \u2192 SFO",
+        "used": 80,
+        "available": 200,
+        "original": 200
+      },
+      {
+        "flight": "ATL \u2192 SEA",
+        "used": 60,
+        "available": 180,
+        "original": 180
+      },
+      {
+        "flight": "DFW \u2192 LAX",
+        "used": 220,
+        "available": 220,
+        "original": 220
+      },
+      {
+        "flight": "DFW \u2192 SFO",
+        "used": 170,
+        "available": 200,
+        "original": 200
+      },
+      {
+        "flight": "DFW \u2192 SEA",
+        "used": 140,
+        "available": 180,
+        "original": 180
+      }
+    ],
+    "unserved_by_od": []
+  },
+  "execution_log": [
+    "Supervisor: accepted explicit objectives and constraints.",
+    "Cost: incremental per-passenger costs prepared.",
+    "Demand: 800 passengers.",
+    "Network: 8 airports, 12 available edges.",
+    "Risk: flight delay probabilities prepared.",
+    "Routing: 18 feasible candidate paths.",
+    "Optimization: OPTIMAL (partial mode: False).",
+    "Validation: PASS, 0 findings.",
+    "Report: validated results returned."
+  ],
+  "final_report": "### Validated optimal routing solution\n**800 / 800 passengers served** \u00b7 0 unserved \u00b7 **$235,600.00** cost \u00b7 8.13 h average journey.\n\nThe solver proved optimality for the rounded weighted objective."
+}

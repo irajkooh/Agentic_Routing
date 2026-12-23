@@ -1,0 +1,20 @@
+# Mathematical formulation
+
+Let p be a feasible simple path between origin s and destination d. Integer variable x_p is the
+passenger count assigned to p. Enumerate paths subject to max stops and fixed connection allowance.
+
+Demand: sum(x_p for paths serving s,d) = D_sd.
+Capacity: sum(x_p for paths containing leg e) <= floor(C_e * capacity_factor * (1-reserve)).
+All x_p >= 0 and integer. Closure removes incident edges.
+
+Per-path metrics: c_p is sum of incremental leg costs, h_p is sum of leg hours plus fixed
+connection allowances, r_p is sum of leg delay probabilities (expected delayed legs, not the
+probability of a delay). Minimize sum(x_p * round(100000 * (w_c*c_p/500 + w_t*h_p/12 + w_r*r_p/2))),
+where weights are normalized to sum to one. Report the actual unrounded metric totals separately.
+
+If strict demand equality is infeasible and partial recovery was explicitly authorized,
+use <= demand and maximize total served first, then minimize the integer weighted score at
+the best attained service level. Only claim global lexicographic optimality if both solver
+stages prove optimal. A time-limited feasible result is not proof of optimality.
+
+This fixed-network model does not optimize aircraft rotations or timetabled connections.

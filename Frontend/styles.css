@@ -1,0 +1,18 @@
+.gradio-container {max-width: 1320px !important; margin: 0 auto !important;}
+#app-title {padding: 12px 0 4px;}
+#app-title h1 {letter-spacing: -0.045em; font-size: 2.2rem;}
+#workflow-toggle input[type="checkbox"] {
+  appearance: none !important; -webkit-appearance: none !important; width: 44px !important;
+  height: 25px !important; min-width: 44px !important; border-radius: 99px !important;
+  background: #94a3b8 !important; position: relative; cursor: pointer; border: 0 !important;
+  background-image: none !important; transition: background .2s; box-shadow: none;
+}
+#workflow-toggle input[type="checkbox"]:checked {background: #0f766e !important; background-image: none !important;}
+#workflow-toggle input[type="checkbox"]::after {
+  content: ""; position: absolute; width: 19px; height: 19px; top: 3px; left: 3px;
+  border-radius: 50%; background: white; transform: translateX(0); transition: transform .2s;
+}
+#workflow-toggle input[type="checkbox"]:checked::after {transform: translateX(19px);}
+#workflow-toggle input[type="checkbox"]:focus-visible {outline: 3px solid #60a5fa; outline-offset: 3px;}
+.mermaid-diagram {background:#fff; border-radius:12px; overflow:auto; padding:16px; text-align:center;}
+.mermaid-diagram svg {max-width:100%; height:auto; min-width:300px; width:720px;}

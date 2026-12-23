@@ -1,0 +1,9 @@
+airport,city,role
+ORD,Chicago,source
+JFK,New York,source
+BOS,Boston,source
+ATL,Atlanta,hub
+DFW,Dallas,hub
+LAX,Los Angeles,destination
+SFO,San Francisco,destination
+SEA,Seattle,destination

@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "release_id": "synthetic-20261223T174753Z-1bb52e12",
+  "model": "Risk",
+  "estimator": "LogisticRegression",
+  "file": "risk_model.joblib",
+  "features": [
+    "base_risk",
+    "weather",
+    "congestion"
+  ],
+  "target": "delayed",
+  "dataset": "historical_delays.csv",
+  "dataset_sha256": "f5faf22b5ab1e5e1788390a8c447e1e06345e966fce8080bcf627a9b8a680048",
+  "synthetic_data": true,
+  "trained_at_utc": "2026-12-23T17:47:53.941905+00:00",
+  "split": "chronological 80/20 by unique synthetic day",
+  "train_rows": 1440,
+  "test_rows": 360,
+  "train_day_start": 0,
+  "train_day_end": 119,
+  "test_day_start": 120,
+  "test_day_end": 149,
+  "scikit_learn_version": "1.10.0",
+  "joblib_version": "1.6.0",
+  "artifact_sha256": "261db46f52de686076c3c07b715a91b81e61345ef92ecc5901d72b8bb7d4b274",
+  "metrics_sha256": "708fe27d0916276eb61796df2bb7a966b09d83109acfe51823c8de604689330a"
+}

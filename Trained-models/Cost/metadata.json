@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "release_id": "synthetic-20261223T174753Z-1bb52e12",
+  "model": "Cost",
+  "estimator": "LinearRegression",
+  "file": "cost_model.joblib",
+  "features": [
+    "base_cost",
+    "fuel_index"
+  ],
+  "target": "cost",
+  "dataset": "historical_costs.csv",
+  "dataset_sha256": "15b5eb4689775a8648b5e515771549597feda2a71c7438e821348ecda7c313bb",
+  "synthetic_data": true,
+  "trained_at_utc": "2026-12-23T17:47:53.941905+00:00",
+  "split": "chronological 80/20 by unique synthetic day",
+  "train_rows": 1440,
+  "test_rows": 360,
+  "train_day_start": 0,
+  "train_day_end": 119,
+  "test_day_start": 120,
+  "test_day_end": 149,
+  "scikit_learn_version": "1.10.0",
+  "joblib_version": "1.6.0",
+  "artifact_sha256": "826d9321f3ab5dba97190ebf796213387730910cae02dde68861124cad5ad09c",
+  "metrics_sha256": "f085ff3c2b8afbbeb0b0470109219068c543c26cf5b15636271669da8fc9169e"
+}
