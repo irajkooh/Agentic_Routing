@@ -8,7 +8,7 @@
 - Explicit partial-service recovery only when the user authorizes it.
 - Gradio UI, CLI entry point, local/cloud supervisor summary options, and optional MCP tool.
 - Approved pre-trained synthetic demand, risk, and cost models with release checks and held-out metrics. Inference never trains models.
-- Nine interactive Plotly HTML reports and nine VS Code-friendly SVG previews on app startup and each completed route run.
+- Nine interactive Plotly HTML reports and nine VS Code-friendly SVG previews for each completed route run. Run files are created only when an optimization finishes.
 - Current SVG previews and HTML reports in `Plots/`, alongside unique run folders with downloadable ZIP bundles.
 
 ## Possible production work

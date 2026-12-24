@@ -24,8 +24,9 @@ the offline Plotly runtime, run manifest, and ZIP archive.
 
 ## Runtime behavior
 
-Each app launch and completed route run saves a unique directory in `Plots/Runs/` with nine HTML
-reports, nine SVG previews, `manifest.json`, the local Plotly JavaScript dependency, and `plots.zip`.
+The app starts without a `Plots/Runs/` folder. Each completed route run creates the folder if
+needed, then saves a unique timestamped directory with nine HTML reports, nine SVG previews,
+`manifest.json`, the local Plotly JavaScript dependency, and `plots.zip`.
 `Plots/` contains current SVG previews and the browser gallery; current HTML charts and their
 local Plotly runtime are in `Plots/html/`. Both output directories are generated and
 excluded from Git.

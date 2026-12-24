@@ -63,10 +63,11 @@ The Settings tab displays the shipped model versions and held-out metrics. See
 To train a separate candidate: `python -m Helpers.train_models --output-dir Outputs/Models/candidate`.
 Serving always loads the approved artifacts; stop the app before any replacement and restart it.
 
-Every app launch saves a baseline plot set, and every completed routing run creates a new
-`Plots/Runs/<timestamp>-<kind>-<id>/` directory with nine interactive HTML reports and nine SVG previews.
-Click the current SVGs in `Plots/` from VS Code's Explorer. Current HTML reports are in
-`Plots/html/`. Download the interactive bundle from Results or open `Plots/index.html` in a browser.
+The app starts without creating plot files or requiring a `Plots/Runs/` folder. Each completed
+optimization creates `Plots/Runs/<timestamp>-<kind>-<id>/` with nine interactive HTML reports and
+nine SVG previews; the folder is created automatically when the first run is saved. Click the
+current SVGs in `Plots/` from VS Code's Explorer. Current HTML reports are in `Plots/html/`.
+Download the interactive bundle from Results or open `Plots/index.html` in a browser.
 See [Plots/README.md](Plots/README.md).
 
 ### Learning and production guides
@@ -89,7 +90,7 @@ CI tests run before opt-in Space uploads; no repository has been published by th
 - Data: reproducible synthetic CSV tables and configuration examples.
 - Outputs: timestamped routing allocation CSVs and JSON reports in `Outputs/Solutions/` after
   every optimization, plus workflow source and other generated reports.
-- Plots: nine HTML reports and SVG previews per app startup and optimization; current previews are in `Plots/`.
+- Plots: nine HTML reports and SVG previews per optimization; current previews are in `Plots/`.
 - Trained-models: pre-trained joblib models with checksums, metadata and held-out evaluation.
 - Helpers: setup and deployment, export and data tools.
 - Docs, Tests: technical documentation and executable acceptance tests.

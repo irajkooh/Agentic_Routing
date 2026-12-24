@@ -286,14 +286,8 @@ def save_run_plots(state, root=None, kind="optimization"):
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     safe_kind = "".join(char if char.isalnum() or char in "-_" else "-" for char in kind)
     directory = output_root / f"{timestamp}-{safe_kind}-{uuid.uuid4().hex[:8]}"
-    directory.mkdir(parents=True, exist_ok=False)
-
     plotly_js = Path(plotly.__file__).parent / "package_data" / "plotly.min.js"
-    shutil.copyfile(plotly_js, directory / "plotly.min.js")
-
     figures = _figures(state)
-    _write_bundle(directory, figures)
-
     solution = state.get("solution", {})
     validation = state.get("validation", {})
     manifest = {
@@ -305,12 +299,24 @@ def save_run_plots(state, root=None, kind="optimization"):
         "figures": FIGURE_NAMES,
         "previews": PREVIEW_NAMES,
     }
-    (directory / "manifest.json").write_text(json.dumps(manifest, indent=2))
-
     zip_path = directory / "plots.zip"
-    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name in [*FIGURE_NAMES, *PREVIEW_NAMES, "manifest.json", "plotly.min.js"]:
-            archive.write(directory / name, name)
+
+    # A run folder can be removed by external cleanup while Kaleido is
+    # rendering. Recreate the unique folder and rebuild the whole bundle once
+    # so it cannot be left with only a partial set of reports.
+    for attempt in range(2):
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(plotly_js, directory / "plotly.min.js")
+            _write_bundle(directory, figures)
+            (directory / "manifest.json").write_text(json.dumps(manifest, indent=2))
+            with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as archive:
+                for name in [*FIGURE_NAMES, *PREVIEW_NAMES, "manifest.json", "plotly.min.js"]:
+                    archive.write(directory / name, name)
+            break
+        except FileNotFoundError:
+            if attempt:
+                raise
 
     if root is None:
         latest = repository / "Plots"
