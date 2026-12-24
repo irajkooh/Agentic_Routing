@@ -9,10 +9,7 @@ __pycache__/
 .ruff_cache/
 .gradio/
 .DS_Store
-Outputs/Logs/*
-Outputs/Reports/*
-Outputs/Solutions/*
-!Outputs/**/.gitkeep
+Outputs/Runs/
 Trained-models/**/*.pkl
 Trained-models/**/*.joblib
 !Trained-models/Demand/demand_model.joblib
@@ -22,10 +19,6 @@ Trained-models/**/*.pt
 
 # Runtime reports with unique run IDs; published code includes only the plot generator.
 Plots/Runs/
-Plots/html/
-Plots/0*.svg
-Plots/plotly.min.js
-Plots/index.html
 
 # Offline candidate releases (promote only approved model files).
 Outputs/Models/

@@ -79,17 +79,12 @@ def test_plot_bundle_rebuilds_if_run_directory_disappears(tmp_path, monkeypatch)
     assert (directory/"manifest.json").is_file()
     assert archive.is_file()
 
-def test_latest_contains_interactive_plots():
+def test_plots_are_saved_only_in_run_folder():
     s=solve_routing()
-    save_run_plots(s)
+    directory,_=save_run_plots(s)
     latest=Path(__file__).resolve().parents[1]/"Plots"
-    latest_html=latest/"html"
-    assert all((latest_html/name).is_file() for name in FIGURE_NAMES)
-    assert (latest_html/"plotly.min.js").is_file()
-    index=(latest/"index.html").read_text()
-    for name in FIGURE_NAMES:
-        html=(latest_html/name).read_text()
-        assert f'href="html/{name}"' in index
-        assert '"zoomIn2d"' in html
-        assert '"zoomOut2d"' in html
-        assert '"resetScale2d"' in html
+    assert directory.parent==latest/"Runs"
+    assert all((directory/name).is_file() for name in FIGURE_NAMES)
+    assert (directory/"plotly.min.js").is_file()
+    assert not (latest/"index.html").exists()
+    assert not (latest/"html").exists()

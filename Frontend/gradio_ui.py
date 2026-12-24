@@ -54,6 +54,7 @@ def create_ui():
                     csv_export=gr.File(label="Route allocations (CSV)",interactive=False)
                     json_export=gr.File(label="Routing report (JSON)",interactive=False)
                     plots_export=gr.File(label="All interactive plots (ZIP)",interactive=False)
+                    log_export=gr.File(label="Execution log (TXT)",interactive=False)
             with gr.Tab("Simulation"):
                 gr.Markdown("### Disruption scenario\nThese controls update the network before the next optimization.")
                 closed=gr.Dropdown(["None"]+airports.airport.tolist(),value="None",label="Airport closure")
@@ -81,7 +82,7 @@ def create_ui():
                     "Synthetic models are demonstrations only. Fixed flight-leg graph and fixed connection allowance; not an operational schedule.")
         inputs=[request,demand_input,flight_input,cost,time,risk,spare,max_stops,max_hours,connection,
                 closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,fuel,provider]
-        outputs=[report,metrics,plan,log,routes,graph,caps,validation,csv_export,json_export,plots_export]
+        outputs=[report,metrics,plan,log,routes,graph,caps,validation,csv_export,json_export,plots_export,log_export]
         run.click(run_routing,inputs=inputs,outputs=outputs,concurrency_limit=2,api_name="optimize")
         reset.click(lambda:(demand.copy(),flights.copy()),outputs=[demand_input,flight_input],queue=False)
     return demo

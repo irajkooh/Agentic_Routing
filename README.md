@@ -65,9 +65,8 @@ Serving always loads the approved artifacts; stop the app before any replacement
 
 The app starts without creating plot files or requiring a `Plots/Runs/` folder. Each completed
 optimization creates `Plots/Runs/<timestamp>-<kind>-<id>/` with nine interactive HTML reports and
-nine SVG previews; the folder is created automatically when the first run is saved. Click the
-current SVGs in `Plots/` from VS Code's Explorer. Current HTML reports are in `Plots/html/`.
-Download the interactive bundle from Results or open `Plots/index.html` in a browser.
+nine SVG previews; the folder is created automatically when the first run is saved. Open that
+run's HTML or SVG files from its folder. Download the interactive bundle from Results.
 See [Plots/README.md](Plots/README.md).
 
 ### Learning and production guides
@@ -88,9 +87,10 @@ CI tests run before opt-in Space uploads; no repository has been published by th
 - LLMs: optional local / cloud supervisor provider.
 - Prompts: the optional supervisor system prompt and default UI request. See [Prompts/README.md](Prompts/README.md).
 - Data: reproducible synthetic CSV tables and configuration examples.
-- Outputs: timestamped routing allocation CSVs and JSON reports in `Outputs/Solutions/` after
-  every optimization, plus workflow source and other generated reports.
-- Plots: nine HTML reports and SVG previews per optimization; current previews are in `Plots/`.
+- Outputs: each optimization creates a timestamped folder in `Outputs/Runs/` containing its
+  allocation CSV, JSON report, and execution log. The folder shares its run ID with `Plots/Runs/`.
+  Workflow source files are generated separately as needed.
+- Plots: nine HTML reports and SVG previews per optimization in `Plots/Runs/`.
 - Trained-models: pre-trained joblib models with checksums, metadata and held-out evaluation.
 - Helpers: setup and deployment, export and data tools.
 - Docs, Tests: technical documentation and executable acceptance tests.

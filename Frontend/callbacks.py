@@ -34,8 +34,9 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
         metrics=(f"### {v['served']:,} / {v['demand']:,} served  ·  "
                  f"${v['total_cost']:,.0f} total cost  ·  {v['mean_hours']:.2f} h mean journey"
                  if v["valid"] else "### No validated allocation released")
-        plot_dir, plot_zip = save_run_plots(state)
+        plot_dir, plot_zip = save_run_plots(state,run_id=state["exports"]["run_id"])
         return (state["final_report"],metrics,state["plan"],"\n".join(state["execution_log"]),
-                table,network_plot(airports,state["flights"],load),capacity_plot(safe_caps),v,csv_path,json_path,str(plot_zip))
+                table,network_plot(airports,state["flights"],load),capacity_plot(safe_caps),v,csv_path,json_path,
+                str(plot_zip),state["exports"]["log"])
     except (ValueError,ValidationError,TypeError,KeyError) as exc:
         raise gr.Error(str(exc)[:600]) from exc

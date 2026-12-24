@@ -267,25 +267,12 @@ def _write_bundle(directory, figures):
         _add_svg_legend_toggles(svg_path)
 
 
-def _write_latest_index(directory):
-    links = "\n".join(
-        f'<li><a href="html/{name}" target="_blank" rel="noopener">{name.removesuffix(".html").replace("_", " ")[3:].title()}</a></li>'
-        for name in FIGURE_NAMES
-    )
-    html = f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Latest routing plots</title>
-<style>body{{font:16px system-ui,sans-serif;max-width:760px;margin:48px auto;padding:0 24px;color:#26364a}}h1{{margin-bottom:8px}}p{{color:#52657a}}li{{padding:8px 0}}a{{color:#087e80}}</style>
-</head><body><h1>Latest routing plots</h1><p>Choose a chart to open it in a new browser tab. Each chart includes zoom in, zoom out, and reset controls.</p><ol>{links}</ol></body></html>'''
-    (directory / "index.html").write_text(html, encoding="utf-8")
-
-
-def save_run_plots(state, root=None, kind="optimization"):
+def save_run_plots(state, root=None, kind="optimization", run_id=None):
     repository = Path(__file__).resolve().parents[1]
     output_root = Path(root) if root is not None else repository / "Plots" / "Runs"
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     safe_kind = "".join(char if char.isalnum() or char in "-_" else "-" for char in kind)
-    directory = output_root / f"{timestamp}-{safe_kind}-{uuid.uuid4().hex[:8]}"
+    directory = output_root / (run_id or f"{timestamp}-{safe_kind}-{uuid.uuid4().hex[:8]}")
     plotly_js = Path(plotly.__file__).parent / "package_data" / "plotly.min.js"
     figures = _figures(state)
     solution = state.get("solution", {})
@@ -317,16 +304,5 @@ def save_run_plots(state, root=None, kind="optimization"):
         except FileNotFoundError:
             if attempt:
                 raise
-
-    if root is None:
-        latest = repository / "Plots"
-        latest_html = latest / "html"
-        latest_html.mkdir(parents=True, exist_ok=True)
-        for name in FIGURE_NAMES:
-            shutil.copyfile(directory / name, latest_html / name)
-        shutil.copyfile(directory / "plotly.min.js", latest_html / "plotly.min.js")
-        for name in [*PREVIEW_NAMES, "plotly.min.js"]:
-            shutil.copyfile(directory / name, latest / name)
-        _write_latest_index(latest)
 
     return directory, zip_path
