@@ -54,4 +54,4 @@ Ollama at localhost on your Mac cannot be reached by a separate HF Space.
 
 ## Pre-trained models and generated plots
 
-Commit the three approved joblib artifacts and their metadata/metrics together (the exact files are allowed by .gitignore). The GitHub workflow tests artifact integrity and inference before Space deployment. Restart the Space with the new complete model release. Never accept untrusted joblib files. Generated `Plots/Runs/` and `Plots/Latest/` outputs are not committed and Space disk may be ephemeral; download results using the Results plot ZIP component.
+Commit the three approved joblib artifacts and their metadata/metrics together (the exact files are allowed by .gitignore). The GitHub workflow tests artifact integrity and inference before Space deployment. Restart the Space with the new complete model release. Never accept untrusted joblib files. Generated `Plots/Runs/` and current plot outputs in `Plots/` are not committed and Space disk may be ephemeral; download results using the Results plot ZIP component.

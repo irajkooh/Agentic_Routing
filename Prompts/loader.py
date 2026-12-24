@@ -4,6 +4,14 @@ from pathlib import Path
 _PROMPT_DIR = Path(__file__).resolve().parent
 _PROMPTS = {
     "supervisor": "supervisor_agent.txt",
+    "network": "network_agent.txt",
+    "demand": "demand_agent.txt",
+    "risk": "risk_agent.txt",
+    "cost": "cost_agent.txt",
+    "routing": "routing_agent.txt",
+    "optimization": "optimization_agent.txt",
+    "validation": "validation_agent.txt",
+    "disruption": "disruption_agent.txt",
     "default_request": "default_request.txt",
 }
 

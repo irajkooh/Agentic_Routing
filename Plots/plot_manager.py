@@ -200,16 +200,84 @@ def _write_html(fig, path):
     html = fig.to_html(
         full_html=True,
         include_plotlyjs=False,
-        config={"responsive": True},
+        config={
+            "responsive": True,
+            "modeBarButtonsToAdd": ["zoomIn2d", "zoomOut2d", "resetScale2d"],
+        },
     )
     html = html.replace("<head>", '<head><script src="plotly.min.js"></script>', 1)
     path.write_text(html)
 
 
+def _add_svg_legend_toggles(path):
+    """Make Plotly's static SVG legend entries toggle their matching traces."""
+    svg = path.read_text(encoding="utf-8")
+    if 'class="legend"' not in svg:
+        return
+
+    script_start = '<script type="application/ecmascript"><![CDATA['
+    if script_start in svg:
+        svg = svg[:svg.index(script_start)] + "</svg>"
+
+    # Clickable SVG Viewer decodes embedded SVG text as Latin-1. Keep labels
+    # ASCII so route names remain readable and their hit areas stay compact.
+    svg = svg.replace("→", "->")
+
+    script = '''<script type="application/ecmascript"><![CDATA[
+(function () {
+  var legends = document.querySelectorAll('.legend .traces');
+  var traces = document.querySelectorAll('.cartesianlayer .trace');
+  if (!legends.length || legends.length !== traces.length) return;
+  legends.forEach(function (legend, index) {
+    var trace = traces[index];
+    var label = legend.querySelector('.legendtext');
+    var name = label ? label.textContent.trim() : 'series ' + (index + 1);
+    legend.setAttribute('role', 'button');
+    legend.setAttribute('tabindex', '0');
+    legend.setAttribute('aria-label', 'Toggle ' + name);
+    legend.setAttribute('aria-pressed', 'true');
+    legend.style.cursor = 'pointer';
+    legend.style.pointerEvents = 'all';
+    function toggle() {
+      var visible = trace.getAttribute('data-visible') !== 'false';
+      trace.setAttribute('data-visible', visible ? 'false' : 'true');
+      trace.style.display = visible ? 'none' : '';
+      legend.setAttribute('aria-pressed', visible ? 'false' : 'true');
+      legend.style.opacity = visible ? '0.35' : '1';
+    }
+    legend.addEventListener('click', toggle);
+    legend.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        toggle();
+      }
+    });
+  });
+})();
+]]></script>'''
+    svg = svg.replace("</svg>", script + "</svg>", 1)
+    path.write_text(svg, encoding="utf-8")
+
+
 def _write_bundle(directory, figures):
     for fig, html_name, svg_name in zip(figures, FIGURE_NAMES, PREVIEW_NAMES):
         _write_html(fig, directory / html_name)
-        fig.write_image(directory / svg_name, format="svg", width=1200, height=800, scale=1)
+        svg_path = directory / svg_name
+        fig.write_image(svg_path, format="svg", width=1200, height=800, scale=1)
+        _add_svg_legend_toggles(svg_path)
+
+
+def _write_latest_index(directory):
+    links = "\n".join(
+        f'<li><a href="html/{name}" target="_blank" rel="noopener">{name.removesuffix(".html").replace("_", " ")[3:].title()}</a></li>'
+        for name in FIGURE_NAMES
+    )
+    html = f'''<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Latest routing plots</title>
+<style>body{{font:16px system-ui,sans-serif;max-width:760px;margin:48px auto;padding:0 24px;color:#26364a}}h1{{margin-bottom:8px}}p{{color:#52657a}}li{{padding:8px 0}}a{{color:#087e80}}</style>
+</head><body><h1>Latest routing plots</h1><p>Choose a chart to open it in a new browser tab. Each chart includes zoom in, zoom out, and reset controls.</p><ol>{links}</ol></body></html>'''
+    (directory / "index.html").write_text(html, encoding="utf-8")
 
 
 def save_run_plots(state, root=None, kind="optimization"):
@@ -245,9 +313,14 @@ def save_run_plots(state, root=None, kind="optimization"):
             archive.write(directory / name, name)
 
     if root is None:
-        latest = repository / "Plots" / "Latest"
-        latest.mkdir(parents=True, exist_ok=True)
-        for preview in PREVIEW_NAMES:
-            shutil.copyfile(directory / preview, latest / preview)
+        latest = repository / "Plots"
+        latest_html = latest / "html"
+        latest_html.mkdir(parents=True, exist_ok=True)
+        for name in FIGURE_NAMES:
+            shutil.copyfile(directory / name, latest_html / name)
+        shutil.copyfile(directory / "plotly.min.js", latest_html / "plotly.min.js")
+        for name in [*PREVIEW_NAMES, "plotly.min.js"]:
+            shutil.copyfile(directory / name, latest / name)
+        _write_latest_index(latest)
 
     return directory, zip_path

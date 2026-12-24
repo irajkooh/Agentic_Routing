@@ -5,7 +5,8 @@ from LLMs import llm_factory
 
 
 @pytest.mark.parametrize("name", [
-    "supervisor", "default_request",
+    "supervisor", "network", "demand", "risk", "cost", "routing",
+    "optimization", "validation", "disruption", "default_request",
 ])
 def test_prompt_is_available_from_another_cwd(name, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)

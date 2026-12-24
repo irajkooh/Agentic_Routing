@@ -22,7 +22,10 @@ Trained-models/**/*.pt
 
 # Runtime reports with unique run IDs; published code includes only the plot generator.
 Plots/Runs/
-Plots/Latest/
+Plots/html/
+Plots/0*.svg
+Plots/plotly.min.js
+Plots/index.html
 
 # Offline candidate releases (promote only approved model files).
 Outputs/Models/

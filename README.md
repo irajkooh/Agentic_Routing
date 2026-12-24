@@ -65,8 +65,8 @@ Serving always loads the approved artifacts; stop the app before any replacement
 
 Every app launch saves a baseline plot set, and every completed routing run creates a new
 `Plots/Runs/<timestamp>-<kind>-<id>/` directory with nine interactive HTML reports and nine SVG previews.
-Click the current SVGs in `Plots/Latest/` from VS Code's Explorer. Download the interactive bundle
-from Results or open the HTML reports in a browser.
+Click the current SVGs in `Plots/` from VS Code's Explorer. Current HTML reports are in
+`Plots/html/`. Download the interactive bundle from Results or open `Plots/index.html` in a browser.
 See [Plots/README.md](Plots/README.md).
 
 ### Learning and production guides
@@ -87,8 +87,9 @@ CI tests run before opt-in Space uploads; no repository has been published by th
 - LLMs: optional local / cloud supervisor provider.
 - Prompts: the optional supervisor system prompt and default UI request. See [Prompts/README.md](Prompts/README.md).
 - Data: reproducible synthetic CSV tables and configuration examples.
-- Outputs: generated solutions and reports.
-- Plots: nine HTML reports and SVG previews per app startup and optimization; latest previews are in `Plots/Latest/`.
+- Outputs: timestamped routing allocation CSVs and JSON reports in `Outputs/Solutions/` after
+  every optimization, plus workflow source and other generated reports.
+- Plots: nine HTML reports and SVG previews per app startup and optimization; current previews are in `Plots/`.
 - Trained-models: pre-trained joblib models with checksums, metadata and held-out evaluation.
 - Helpers: setup and deployment, export and data tools.
 - Docs, Tests: technical documentation and executable acceptance tests.

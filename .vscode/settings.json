@@ -1,0 +1,7 @@
+{
+    "clickableSvg.scriptPolicy": "permissive",
+    "workbench.editor.enablePreview": false,
+    "workbench.editorAssociations": {
+        "*.svg": "clickableSvg.svgEditor"
+    }
+}

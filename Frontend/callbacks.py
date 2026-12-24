@@ -4,7 +4,6 @@ from pydantic import ValidationError
 from Backend.schemas import Scenario
 from Agents.tools import solve_routing
 from Helpers.data_loader import load_inputs
-from Helpers.export_utils import export_solution
 from Frontend.visualizations import network_plot,capacity_plot
 from Plots.plot_manager import save_run_plots
 
@@ -30,7 +29,8 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
         load={r["flight"]:r["used"] for r in v["capacity"]} if v["valid"] else {}
         airports,_,_=load_inputs()
         safe_caps=[{**r,"used":r["used"] if v["valid"] else 0} for r in v["capacity"]]
-        csv_path,json_path=export_solution(state if v["valid"] else {**state,"solution":{**state["solution"],"allocations":[]}},table)
+        csv_path=state["exports"]["csv"]
+        json_path=state["exports"]["json"]
         metrics=(f"### {v['served']:,} / {v['demand']:,} served  ·  "
                  f"${v['total_cost']:,.0f} total cost  ·  {v['mean_hours']:.2f} h mean journey"
                  if v["valid"] else "### No validated allocation released")

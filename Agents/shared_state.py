@@ -20,3 +20,4 @@ class RoutingState(TypedDict,total=False):
     retry_count: int
     execution_log: Annotated[list[str],add]
     final_report: str
+    exports: dict[str,str]

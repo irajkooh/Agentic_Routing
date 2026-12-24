@@ -26,8 +26,9 @@ the offline Plotly runtime, run manifest, and ZIP archive.
 
 Each app launch and completed route run saves a unique directory in `Plots/Runs/` with nine HTML
 reports, nine SVG previews, `manifest.json`, the local Plotly JavaScript dependency, and `plots.zip`.
-`Plots/Latest/` contains the current SVG previews for direct viewing in VS Code. Both output
-directories are generated and excluded from Git.
+`Plots/` contains current SVG previews and the browser gallery; current HTML charts and their
+local Plotly runtime are in `Plots/html/`. Both output directories are generated and
+excluded from Git.
 
 The local app was started successfully with automatic browser launch. The Gradio 5.50.0 test run
 reports upstream deprecation warnings for APIs scheduled to change in Gradio 6; the current pinned

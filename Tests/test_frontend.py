@@ -30,4 +30,6 @@ def test_callback_and_exports():
     assert result[7]["valid"] and result[7]["served"]==800
     assert Path(result[8]).read_text().startswith("Origin,Destination")
     assert json.loads(Path(result[9]).read_text())["validation"]["valid"]
+    assert Path(result[8]).parent == ROOT/"Outputs"/"Solutions"
+    assert Path(result[8]).name[:16] == Path(result[9]).name[:16]
     assert Path(result[10]).is_file() and Path(result[10]).name=="plots.zip"
