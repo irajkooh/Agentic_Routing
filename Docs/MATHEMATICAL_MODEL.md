@@ -18,3 +18,8 @@ the best attained service level. Only claim global lexicographic optimality if b
 stages prove optimal. A time-limited feasible result is not proof of optimality.
 
 This fixed-network model does not optimize aircraft rotations or timetabled connections.
+
+The optional language model can summarize a planning note, propose scenario setting values as
+reviewable JSON, or answer project help questions. The Scenario schema and deterministic backend
+validate settings and solutions. Language-model output never calculates an objective value,
+passenger allocation, solver status, or validation result.

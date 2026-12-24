@@ -11,3 +11,21 @@
 All records except geographic identifiers are fictional and generated deterministically via
 `python -m Helpers.data_generator`. Data/Config holds default examples; Scenario class defines
 the validated runtime defaults. UI table edits are session inputs, not permanent dataset writes.
+
+Editable scenario presets are JSON files under the project-root `Scenarios/` folder. Edit these
+files before launching, or create one from the Dashboard using its current settings and input tables.
+The Dashboard preset selector loads saved values for optimization.
+Each preset contains a profile
+name, a planning request, and a `scenario` object validated against `Backend.schemas.Scenario`.
+Users can select a preset or ask an enabled LLM provider to convert a free-text planning note into
+a reviewable draft. A draft can adjust scenario settings and remove explicitly named directed flight
+legs. Time-window airport closures are conservatively applied for the entire optimization and
+clearly identified in warnings because this pilot has no flight-instance timetable. The user reviews
+the JSON before applying it. Conversion does not create flight records, passenger allocations, or
+solver results.
+`Scenarios/README.md` documents the meaning, units, range, and example for each editable field;
+Dashboard repeats the key field descriptions in a collapsed guide.
+
+After optimization, `Outputs/Runs/<run-id>/scenario.json` records the selected preset, effective
+scenario settings, and exact flight and demand rows submitted for that run. The same run folder
+contains the solution, report, and execution log.

@@ -2,6 +2,8 @@
     "clickableSvg.scriptPolicy": "permissive",
     "workbench.editor.enablePreview": false,
     "workbench.editorAssociations": {
+        "*.html": "openHtmlInBrowser.launcher",
+        "*.htm": "openHtmlInBrowser.launcher",
         "*.svg": "clickableSvg.svgEditor"
     }
 }

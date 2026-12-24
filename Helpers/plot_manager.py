@@ -7,6 +7,7 @@ from pathlib import Path
 
 import plotly
 import plotly.graph_objects as go
+from Frontend.visualizations import network_plot
 
 
 FIGURE_NAMES = [
@@ -33,22 +34,11 @@ def _scenario(state):
 
 
 def _network_figure(state):
-    fig = go.Figure()
-    flights = state.get("flights", [])
-    for flight in flights:
-        origin = flight["origin"]
-        destination = flight["destination"]
-        capacity = flight.get("available", flight["capacity"])
-        fig.add_trace(go.Scatter(
-            x=[origin, destination],
-            y=[0, 0],
-            mode="lines+markers",
-            name=f"{origin} → {destination}",
-            text=f"{origin} → {destination}: {capacity} seats",
-            hoverinfo="text",
-        ))
-    fig.update_layout(title="Synthetic flight network", xaxis_title="Airport", yaxis_visible=False)
-    return fig
+    loads = {
+        row["flight"]: row.get("used", 0)
+        for row in state.get("validation", {}).get("capacity", [])
+    }
+    return network_plot(state.get("airports", []), state.get("flights", []), loads)
 
 
 def _capacity_figure(state):
@@ -226,7 +216,7 @@ def _add_svg_legend_toggles(path):
     script = '''<script type="application/ecmascript"><![CDATA[
 (function () {
   var legends = document.querySelectorAll('.legend .traces');
-  var traces = document.querySelectorAll('.cartesianlayer .trace');
+  var traces = document.querySelectorAll('.cartesianlayer .trace, .geolayer .trace');
   if (!legends.length || legends.length !== traces.length) return;
   legends.forEach(function (legend, index) {
     var trace = traces[index];
@@ -269,10 +259,11 @@ def _write_bundle(directory, figures):
 
 def save_run_plots(state, root=None, kind="optimization", run_id=None):
     repository = Path(__file__).resolve().parents[1]
-    output_root = Path(root) if root is not None else repository / "Plots" / "Runs"
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    output_root = Path(root) if root is not None else repository / "Outputs" / "Runs"
+    timestamp = datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%z")
     safe_kind = "".join(char if char.isalnum() or char in "-_" else "-" for char in kind)
-    directory = output_root / (run_id or f"{timestamp}-{safe_kind}-{uuid.uuid4().hex[:8]}")
+    run_directory = output_root / (run_id or f"{timestamp}-{safe_kind}-{uuid.uuid4().hex[:8]}")
+    directory = run_directory / "plots"
     plotly_js = Path(plotly.__file__).parent / "package_data" / "plotly.min.js"
     figures = _figures(state)
     solution = state.get("solution", {})
@@ -303,6 +294,10 @@ def save_run_plots(state, root=None, kind="optimization", run_id=None):
             break
         except FileNotFoundError:
             if attempt:
+                shutil.rmtree(directory, ignore_errors=True)
                 raise
+        except Exception:
+            shutil.rmtree(directory, ignore_errors=True)
+            raise
 
     return directory, zip_path

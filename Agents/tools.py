@@ -3,7 +3,7 @@ from Agents.workflow import workflow
 from Helpers.data_loader import load_inputs
 from Helpers.export_utils import export_solution
 
-def solve_routing(scenario=None,flights=None,demand=None):
+def solve_routing(scenario=None,flights=None,demand=None,scenario_profile=None,save_outputs=False):
     airports,default_flights,default_demand=load_inputs()
     airport_codes=airports.airport.tolist()
     scenario=Scenario.model_validate(scenario or {})
@@ -13,7 +13,9 @@ def solve_routing(scenario=None,flights=None,demand=None):
                         default_demand.to_dict("records") if demand is None else demand,airport_codes)
     state=workflow.invoke({"scenario":scenario,"airports":airport_codes,"raw_flights":fs,
                            "raw_demand":ds,"execution_log":[]},config={"recursion_limit":30})
-    state["exports"]=export_solution(state)
+    state["scenario_profile"]=scenario_profile or {"name":"custom","matches_preset":False}
+    if save_outputs:
+        state["exports"]=export_solution(state)
     return state
 
 def public_result(state):

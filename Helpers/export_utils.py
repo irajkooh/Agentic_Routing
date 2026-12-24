@@ -9,11 +9,11 @@ ROUTE_COLUMNS=["Origin","Destination","Path","Passengers","Cost/person",
 
 
 def export_solution(state, output_dir=None):
-    """Save a run's routing log, report, and allocation CSV in one folder."""
+    """Save a run's scenario snapshot, report, log, and allocation CSV."""
     repository=Path(__file__).resolve().parents[1]
     output_root=Path(output_dir) if output_dir is not None else repository/"Outputs"/"Runs"
     created_at=datetime.now(timezone.utc)
-    timestamp=created_at.strftime("%Y%m%dT%H%M%SZ")
+    timestamp=datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%z")
     run_id=f"{timestamp}-optimization-{uuid.uuid4().hex[:8]}"
     directory=output_root/run_id
     directory.mkdir(parents=True,exist_ok=False)
@@ -25,9 +25,14 @@ def export_solution(state, output_dir=None):
             if key in safe_state}
     report["created_at_utc"]=created_at.isoformat()
     report["run_id"]=run_id
+    scenario = safe_state.get("scenario", {})
+    scenario_data = scenario.model_dump(mode="json") if hasattr(scenario,"model_dump") else dict(scenario)
+    report["scenario"]=scenario_data
+    report["scenario_profile"]=safe_state.get("scenario_profile",{"name":"custom","matches_preset":False})
     json_path=directory/"routing_report.json"
     csv_path=directory/"route_allocations.csv"
     log_path=directory/"execution.log"
+    scenario_path=directory/"scenario.json"
     allocations=safe_state.get("solution",{}).get("allocations",[])
     with csv_path.open("x",encoding="utf-8",newline="") as file:
         writer=csv.DictWriter(file,fieldnames=ROUTE_COLUMNS)
@@ -44,8 +49,14 @@ def export_solution(state, output_dir=None):
                     "Expected delayed legs/person":round(row["risk"],4),
                 })
     json_path.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
+    scenario_snapshot={"run_id":run_id,"created_at_utc":created_at.isoformat(),
+                       "scenario_profile":report["scenario_profile"],"scenario":scenario_data,
+                       "input_data":{"flights":safe_state.get("raw_flights",[]),
+                                     "demand":safe_state.get("raw_demand",[])}}
+    scenario_path.write_text(json.dumps(scenario_snapshot,indent=2,ensure_ascii=False),encoding="utf-8")
     log_lines=[f"Routing optimization {run_id} created at {created_at.isoformat()}",
                *safe_state.get("execution_log",[])]
     log_path.write_text("\n".join(log_lines)+"\n",encoding="utf-8")
-    return {"run_id":run_id,"directory":str(directory),"csv":str(csv_path),"json":str(json_path),"log":str(log_path),
+    return {"run_id":run_id,"directory":str(directory),"csv":str(csv_path),"json":str(json_path),
+            "log":str(log_path),"scenario":str(scenario_path),
             "created_at_utc":created_at.isoformat()}

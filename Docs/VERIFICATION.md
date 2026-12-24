@@ -8,12 +8,16 @@ Run the project test suite in its Python 3.12 virtual environment:
 python -m pytest Tests -q
 ```
 
-Latest local run: 27 tests passed, with 12 upstream deprecation warnings from Gradio and FastAPI.
+Run `.venv/bin/python -m pytest Tests -q` for the latest full result. The verified local-time run
+reported 72 passing tests; warning counts can change with dependency versions.
 
 The suite covers optimizer constraints and recovery, independent validation, model release
-metadata and inference, prompt loading, the Gradio interface and callbacks, workflow diagram
-consistency, and plot exports. Plot tests check nine interactive HTML reports, nine SVG previews,
-the offline Plotly runtime, run manifest, and ZIP archive.
+metadata and inference, prompt loading, scenario presets, Dashboard preset creation, natural-language
+flight-removal drafts and warnings, Chroma knowledge-base parsing and Chat grounding, source-change
+fingerprints, and provider message construction,
+provider fallback, the Gradio interface and callbacks, workflow diagram consistency, and plot
+exports. Plot tests check nine interactive HTML reports, nine SVG previews, the offline Plotly
+runtime, run manifest, and ZIP archive.
 
 ## Synthetic baseline
 
@@ -24,13 +28,16 @@ the offline Plotly runtime, run manifest, and ZIP archive.
 
 ## Runtime behavior
 
-The app starts without a `Plots/Runs/` folder. Each completed route run creates the folder if
-needed, then saves a unique timestamped directory with nine HTML reports, nine SVG previews,
-`manifest.json`, the local Plotly JavaScript dependency, and `plots.zip`.
-All generated plot files live inside each timestamped `Plots/Runs/` folder, which is excluded
-from Git.
+The app starts without an `Outputs/Runs/` folder. Each completed route run creates one run folder.
+Its name begins with local time in `YYYYMMDDTHHMMSS±HHMM` form, making the numeric UTC offset
+visible; report and scenario metadata also store the UTC creation time. Each run creates one
+`Outputs/Runs/<run-id>/` folder with the solution, report, execution log, and `scenario.json` with
+effective settings and exact input rows. Its `plots/` subfolder stores nine HTML reports, nine SVG
+previews, `manifest.json`, the local Plotly JavaScript dependency, and `plots.zip`. A plot-generation
+failure removes that run's output folder so an incomplete bundle cannot leave a partial run.
+Generated `Outputs/Runs/` files are excluded from Git.
 
-The local app was started successfully with automatic browser launch. The Gradio 5.50.0 test run
-reports upstream deprecation warnings for APIs scheduled to change in Gradio 6; the current pinned
-version still passes. Optional live LLM providers and Hugging Face deployment require their own
-service configuration and are not exercised by the local test suite.
+The Workflow tab is first and shows the workflow panel by default. Optional live LLM providers and
+Hugging Face deployment require their own service configuration and are not exercised by the local
+test suite. The warning count can change with dependency versions; warnings do not indicate failed
+tests.

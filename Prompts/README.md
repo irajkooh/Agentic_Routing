@@ -6,6 +6,8 @@ The loader accepts only registered names and reads UTF-8 files relative to this 
 | File | Registered name | Purpose |
 |---|---|---|
 | supervisor_agent.txt | supervisor | Optional Ollama/OpenAI summary of the user's planning note |
+| scenario_json.txt | scenario_json | Optional LLM conversion of plain-language disruptions into reviewable settings, flight removals, and warnings |
+| system_chat.txt | system_chat | Grounded answers to free-form questions about the pilot |
 | network_agent.txt | network | Network preparation role and constraints |
 | demand_agent.txt | demand | Demand preparation role and constraints |
 | risk_agent.txt | risk | Delay risk preparation role and constraints |
@@ -14,11 +16,16 @@ The loader accepts only registered names and reads UTF-8 files relative to this 
 | optimization_agent.txt | optimization | Integer optimization role and constraints |
 | validation_agent.txt | validation | Independent solution validation role and constraints |
 | disruption_agent.txt | disruption | Explicitly authorized partial-service recovery role |
-| default_request.txt | default_request | Initial request shown in the Gradio UI |
+| default_request.txt | default_request | Fallback request used when an editable scenario profile omits one |
 
 Load any registered prompt with `from Prompts import load_prompt`, for example
 `load_prompt("optimization")`. These role prompts document agent responsibilities and guardrails;
-the deterministic agents continue to call independently testable backend functions. Only the
-supervisor prompt is sent to an LLM today. A fresh provider call reads the current supervisor
-prompt; restart the app to refresh the default request in the UI. Never put API keys or private
-data in prompt files. The user's request is passed separately as a user message at runtime.
+the deterministic agents continue to call independently testable backend functions. The
+supervisor prompt is used for optional summaries; `scenario_json.txt` is used only when the user
+explicitly requests scenario conversion; and `system_chat.txt` grounds free-form system help.
+`default_request.txt` is the fallback request for editable scenario files that omit one.
+Never put API keys or private data in prompt files. The user's request is passed separately as a
+user message at runtime. Editable JSON scenario presets are stored in the project-root `Scenarios/`
+folder. The Dashboard loads and creates presets. A converted draft can update settings and remove
+named directed legs, with warnings shown before application. Effective scenario settings and input
+rows are saved in that optimization's `Outputs/Runs/<run-id>/scenario.json` file.

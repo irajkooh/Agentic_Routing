@@ -60,6 +60,24 @@ class Scenario(BaseModel):
         return tuple(w/sum(self.weights) for w in self.weights)
 
 
+class FlightRemoval(BaseModel):
+    origin: Code
+    destination: Code
+
+    @model_validator(mode="after")
+    def no_loop(self):
+        if self.origin == self.destination:
+            raise ValueError("A removed flight must have different endpoints")
+        return self
+
+
+class ScenarioDraft(BaseModel):
+    """Reviewable LLM interpretation plus explicit synthetic network edits."""
+    scenario: Scenario
+    remove_flights: list[FlightRemoval] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
 def parse_records(flights, demands, airports):
     allowed=set(airports)
     fs=[Flight.model_validate(r).model_dump() for r in flights]

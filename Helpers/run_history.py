@@ -1,0 +1,133 @@
+"""Safe browsing and deletion helpers for saved optimization runs."""
+import json
+import shutil
+from pathlib import Path
+
+import pandas as pd
+import gradio as gr
+
+from Helpers.config import ROOT
+from Helpers.export_utils import ROUTE_COLUMNS
+
+
+RUNS_ROOT = ROOT / "Outputs" / "Runs"
+EMPTY_ROUTES = pd.DataFrame(columns=ROUTE_COLUMNS)
+
+
+def list_saved_runs():
+    """List complete run folders, newest first by their timestamped folder name."""
+    if not RUNS_ROOT.is_dir():
+        return []
+    return sorted(
+        (path.name for path in RUNS_ROOT.iterdir()
+         if path.is_dir() and not path.is_symlink()
+         and (path / "routing_report.json").is_file()
+         and (path / "scenario.json").is_file()),
+        reverse=True,
+    )
+
+
+def _run_directory(run_id):
+    if not isinstance(run_id, str) or not run_id or Path(run_id).name != run_id:
+        raise ValueError("Choose a saved run from the list.")
+    root = RUNS_ROOT.resolve()
+    directory = (root / run_id).resolve()
+    if directory.parent != root or not directory.is_dir() or run_id not in list_saved_runs():
+        raise ValueError("That saved run is no longer available. Refresh the run list.")
+    return directory
+
+
+def load_run_details(run_id):
+    """Return all saved run contents for the Runs tab."""
+    if not run_id:
+        return (
+            "No saved runs yet. Optimize a route to create a timestamped run folder.",
+            EMPTY_ROUTES.copy(), "{}", "{}", "", [],
+            gr.update(choices=[], value=None), None,
+        )
+    directory = _run_directory(run_id)
+    report_path = directory / "routing_report.json"
+    scenario_path = directory / "scenario.json"
+    allocation_path = directory / "route_allocations.csv"
+    log_path = directory / "execution.log"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    scenario = json.loads(scenario_path.read_text(encoding="utf-8"))
+    allocation = pd.read_csv(allocation_path) if allocation_path.is_file() else EMPTY_ROUTES.copy()
+    log = log_path.read_text(encoding="utf-8") if log_path.is_file() else ""
+    validation = report.get("validation", {})
+    solution = report.get("solution", {})
+    summary = (
+        f"### `{run_id}`\n"
+        f"Created: {report.get('created_at_utc', scenario.get('created_at_utc', 'unknown'))}  ·  "
+        f"Solver: **{solution.get('status', 'UNKNOWN')}**  ·  "
+        f"Validated: **{'yes' if validation.get('valid') else 'no'}**  ·  "
+        f"Passengers served: **{validation.get('served', 0):,} / {validation.get('demand', 0):,}**"
+    )
+    files = sorted(str(path) for path in directory.rglob("*") if path.is_file())
+    plot_directory = directory / "plots"
+    plots = sorted(
+        path.name for path in plot_directory.iterdir()
+        if path.is_file() and path.suffix.lower() in {".html", ".svg"}
+    ) if plot_directory.is_dir() else []
+    preferred = next((name for name in plots if name.endswith(".html")), None)
+    plot_path = str(plot_directory / preferred) if preferred else None
+    return (
+        summary,
+        allocation,
+        json.dumps(report, ensure_ascii=False, indent=2),
+        json.dumps(scenario, ensure_ascii=False, indent=2),
+        log,
+        files,
+        gr.update(choices=plots, value=preferred),
+        plot_path,
+    )
+
+
+def load_run_plot(run_id, plot_name):
+    if not run_id or not plot_name:
+        return None
+    directory = _run_directory(run_id) / "plots"
+    if Path(plot_name).suffix.lower() not in {".html", ".svg"}:
+        raise ValueError("Choose an HTML or SVG plot from the selected run.")
+    path = (directory / plot_name).resolve()
+    if path.parent != directory.resolve() or not path.is_file():
+        raise ValueError("Choose a plot file from the selected run.")
+    return str(path)
+
+
+def delete_button_state(selected_runs, delete_all, confirmed):
+    available = set(list_saved_runs())
+    has_target = bool(available) if delete_all else any(run_id in available for run_id in (selected_runs or []))
+    return gr.update(interactive=has_target and confirmed is True)
+
+
+def refresh_run_choices(current_run, selected_runs):
+    choices = list_saved_runs()
+    current = current_run if current_run in choices else (choices[0] if choices else None)
+    selected = [run_id for run_id in (selected_runs or []) if run_id in choices]
+    return (
+        gr.update(choices=choices, value=current),
+        gr.update(choices=choices, value=selected),
+    )
+
+
+def delete_saved_runs(selected_runs, delete_all, confirmed):
+    """Delete selected complete run folders, or all of them after UI confirmation."""
+    if confirmed is not True:
+        raise gr.Error("Check the confirmation box before deleting saved runs.")
+    available = list_saved_runs()
+    targets = available if delete_all else [run_id for run_id in (selected_runs or []) if run_id in available]
+    if not targets:
+        raise gr.Error("Select one or more runs, or choose Delete all saved runs.")
+    for run_id in targets:
+        shutil.rmtree(_run_directory(run_id))
+    remaining = list_saved_runs()
+    current = remaining[0] if remaining else None
+    detail = load_run_details(current)
+    message = f"Deleted {len(targets)} run{'s' if len(targets) != 1 else ''}."
+    return (
+        gr.update(choices=remaining, value=current),
+        gr.update(choices=remaining, value=[]),
+        gr.update(value=False), gr.update(interactive=False), message,
+        *detail,
+    )

@@ -8,6 +8,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .gradio/
+.cache/
 .DS_Store
 Outputs/Runs/
 Trained-models/**/*.pkl
@@ -16,9 +17,6 @@ Trained-models/**/*.joblib
 !Trained-models/Risk/risk_model.joblib
 !Trained-models/Cost/cost_model.joblib
 Trained-models/**/*.pt
-
-# Runtime reports with unique run IDs; published code includes only the plot generator.
-Plots/Runs/
 
 # Offline candidate releases (promote only approved model files).
 Outputs/Models/

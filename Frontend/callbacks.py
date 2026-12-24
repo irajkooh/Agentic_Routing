@@ -1,28 +1,213 @@
 import pandas as pd
 import gradio as gr
+import shutil
 from pydantic import ValidationError
 from Backend.schemas import Scenario
 from Agents.tools import solve_routing
 from Helpers.data_loader import load_inputs
 from Frontend.visualizations import network_plot,capacity_plot
-from Plots.plot_manager import save_run_plots
+from Helpers.plot_manager import save_run_plots
+from Helpers.run_history import list_saved_runs
+from Helpers.scenario_profiles import (
+    list_scenario_profiles,
+    load_scenario_profile,
+    save_scenario_profile,
+    scenario_to_control_values,
+)
+from Agents.supervisor_agent import scenario_json_from_text
+import json
 
 ROUTE_COLUMNS=["Origin","Destination","Path","Passengers","Cost/person","Hours/person","Expected delayed legs/person"]
 
-def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,connection,
-                closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,fuel,provider):
+
+def partial_service_guidance(scenario,solver_status):
+    """Explain explicit partial recovery when strict full service is infeasible."""
+    if solver_status!="INFEASIBLE" or scenario.allow_partial:
+        return ""
+    reason="the current network, capacity, or route limits leave some demand without a feasible route."
+    if scenario.closed_airport!="None":
+        reason=(f"closing {scenario.closed_airport}, together with current network and capacity limits, "
+                "leaves some demand without a feasible route.")
+    return (
+        "\n\n**What you can do:** You can turn on **Allow partial service** in the Simulation tab "
+        "and optimize again, because "+reason+
+        " This explicitly lets the solver look for a validated plan that serves as many passengers as possible."
+    )
+
+
+def require_scenario_apply():
+    """Gate optimization while a text/JSON draft is unapplied."""
+    return (
+        gr.update(interactive=False),
+        gr.update(interactive=True),
+        "Convert the planning note, review the JSON, then apply it before optimizing. Preset saving is available at any time.",
+        "🔒 **Not ready:** convert the planning note, review the JSON, then apply it.",
+    )
+
+
+def invalidate_scenario_conversion():
+    """Require a fresh conversion after the user's planning note changes."""
+    return (*require_scenario_apply(),False)
+
+
+def convert_request_to_scenario_json(request,cost,time,risk,spare,max_stops,max_hours,connection,
+                                     closed,cap_factor,demand_factor,partial,predictions,weekend,
+                                     weather,congestion,fuel,time_limit,provider,flights):
     try:
+        from Frontend.settings import allowed_providers
+        if provider not in allowed_providers() or provider == "none":
+            raise ValueError("Scenario text conversion needs an LLM. Select Ollama or OpenAI in the provider menu beside the Convert button.")
+        base=Scenario(request=request,weights=(cost,time,risk),spare_capacity=spare/100,
+            max_stops=int(max_stops),max_hours=max_hours,connection_hours=connection,
+            closed_airport=closed,capacity_factor=cap_factor/100,demand_factor=demand_factor,
+            allow_partial=partial,use_predictions=predictions,weekend=weekend,weather=weather,
+            congestion=congestion,fuel_index=fuel,time_limit=time_limit,llm_provider=provider)
+        airports,_,_=load_inputs()
+        airport_catalog=[{"code":row.airport,"city":row.city} for row in airports.itertuples()]
+        converted=scenario_json_from_text(
+            request,base,provider,airports.airport.tolist(),flights.to_dict("records"),airport_catalog
+        )
+        return converted.model_dump_json(indent=2),True
+    except (ValueError,ValidationError,TypeError,KeyError) as exc:
+        raise gr.Error(str(exc)[:600]) from exc
+
+
+def apply_scenario_json(json_text,demand_data=None,flight_data=None,conversion_ready=False):
+    try:
+        if not isinstance(json_text,str) or not json_text.strip():
+            raise ValueError("Scenario JSON is empty. Convert a planning note or paste a complete Scenario JSON object first.")
+        if conversion_ready is not True:
+            raise ValueError("Click Convert text to scenario JSON first, review the draft, then apply it.")
+        data=json.loads(json_text)
+        if not isinstance(data,dict):
+            raise ValueError("Scenario JSON must be one object.")
+        if "scenario" in data:
+            unknown=set(data)-{"scenario","remove_flights","warnings"}
+            if unknown:
+                raise ValueError("Unsupported scenario draft fields: "+", ".join(sorted(unknown)))
+            scenario=Scenario.model_validate(data["scenario"])
+            removals=data.get("remove_flights",[])
+            warnings=data.get("warnings",[])
+        else:
+            unknown=set(data)-set(Scenario.model_fields)
+            if unknown:
+                raise ValueError("Unsupported scenario fields: "+", ".join(sorted(unknown)))
+            scenario=Scenario.model_validate(data)
+            removals=[]
+            warnings=[]
+        if not isinstance(removals,list) or not isinstance(warnings,list):
+            raise ValueError("Flight removals and warnings must be JSON arrays.")
+        flights=flight_data.copy() if isinstance(flight_data,pd.DataFrame) else load_inputs()[1]
+        demand=demand_data.copy() if isinstance(demand_data,pd.DataFrame) else load_inputs()[2]
+        available={(row["origin"],row["destination"]) for row in flights.to_dict("records")}
+        removal_pairs=[]
+        for removal in removals:
+            if not isinstance(removal,dict) or set(removal)!={"origin","destination"}:
+                raise ValueError("Each flight removal must specify origin and destination airport codes.")
+            pair=(removal["origin"],removal["destination"])
+            if pair not in available:
+                raise ValueError(f"Flight {pair[0]} to {pair[1]} is not in the current Inputs table.")
+            removal_pairs.append(pair)
+        if len(set(removal_pairs))!=len(removal_pairs):
+            raise ValueError("A flight leg was listed for removal more than once.")
+        if any(not isinstance(warning,str) or not warning.strip() for warning in warnings):
+            raise ValueError("Each warning must be non-empty text.")
+        airports,_,_=load_inputs()
+        valid_airports=set(airports.airport.tolist())
+        if scenario.closed_airport!="None" and scenario.closed_airport not in valid_airports:
+            raise ValueError("The closed airport must be one of the airport codes in the synthetic network.")
+        if removal_pairs:
+            removed=set(removal_pairs)
+            flights=flights.loc[~flights.apply(
+                lambda row:(row["origin"],row["destination"]) in removed,axis=1
+            )].reset_index(drop=True)
+            from Backend.schemas import parse_records
+            parse_records(flights.to_dict("records"),demand.to_dict("records"),airports.airport.tolist())
+        # Applying scenario JSON updates routing settings; the LLM provider is
+        # a server setting and stays under the user's separate selection.
+        status=["Applied scenario settings."]
+        if removal_pairs:
+            status.append("Removed flight legs: " + ", ".join(f"{a} → {b}" for a,b in removal_pairs) + ".")
+        status.extend("**Review:** " + warning for warning in warnings)
+        return (
+            *scenario_to_control_values(scenario)[:-1],demand,flights,"\n\n".join(status),
+            gr.update(interactive=True),gr.update(interactive=True),True,
+            "✅ **Ready to optimize.** The reviewed scenario has been applied.",
+        )
+    except (ValueError,ValidationError,TypeError,json.JSONDecodeError) as exc:
+        raise gr.Error(str(exc)[:600]) from exc
+
+
+def load_scenario_preset(name):
+    """Load a preset's scenario controls and its editable raw input tables."""
+    try:
+        profile=load_scenario_profile(name)
+        input_data=profile["input_data"]
+        demand=pd.DataFrame(input_data["demand"],columns=["origin","destination","passengers"])
+        flights=pd.DataFrame(input_data["flights"],columns=["origin","destination","capacity","cost","hours","risk"])
+        # Provider selection is an app/server setting. Presets may contain the
+        # field for completeness, but loading a preset must not reset a working
+        # provider selection back to "none".
+        return (
+            *scenario_to_control_values(profile["scenario"])[:-1],demand,flights,
+            "Preset loaded. Convert its planning note, review the JSON, and apply it before optimizing.",
+            gr.update(interactive=False),gr.update(interactive=True),False,
+            "🔒 **Not ready:** convert this preset's planning note, review the JSON, then apply it.",
+        )
+    except (ValueError,ValidationError,TypeError,KeyError) as exc:
+        raise gr.Error(str(exc)[:600]) from exc
+
+
+def save_dashboard_scenario(name,request,cost,time,risk,spare,max_stops,max_hours,connection,
+                            closed,cap_factor,demand_factor,partial,predictions,weekend,
+                            weather,congestion,fuel,time_limit,provider,demand,flights,conversion_ready=None):
+    """Save the current Dashboard settings and Inputs tables as a new preset."""
+    try:
+        from Frontend.settings import allowed_providers
+        if provider not in allowed_providers():
+            raise ValueError("Choose an available provider in the Dashboard before saving this scenario.")
         scenario=Scenario(request=request,weights=(cost,time,risk),spare_capacity=spare/100,
             max_stops=int(max_stops),max_hours=max_hours,connection_hours=connection,
             closed_airport=closed,capacity_factor=cap_factor/100,demand_factor=demand_factor,
             allow_partial=partial,use_predictions=predictions,weekend=weekend,weather=weather,
-            congestion=congestion,fuel_index=fuel,llm_provider=provider)
+            congestion=congestion,fuel_index=fuel,time_limit=time_limit,llm_provider=provider)
+        saved_name=save_scenario_profile(name,scenario,flights.to_dict("records"),demand.to_dict("records"))
+        return (
+            gr.update(choices=list_scenario_profiles(),value=saved_name),
+            f"Saved `Scenarios/{saved_name}.json`. It is now selected as the active preset.",
+            gr.update(interactive=conversion_ready is True),gr.update(interactive=True),
+        )
+    except (ValueError,ValidationError,TypeError,KeyError,AttributeError) as exc:
+        raise gr.Error(str(exc)[:600]) from exc
+
+def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,connection,
+                closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit,provider,
+                scenario_profile=None,conversion_ready=False):
+    try:
+        if conversion_ready is not True:
+            raise ValueError("Convert the planning note to JSON, review it, and apply it before optimizing.")
+        scenario=Scenario(request=request,weights=(cost,time,risk),spare_capacity=spare/100,
+            max_stops=int(max_stops),max_hours=max_hours,connection_hours=connection,
+            closed_airport=closed,capacity_factor=cap_factor/100,demand_factor=demand_factor,
+            allow_partial=partial,use_predictions=predictions,weekend=weekend,weather=weather,
+            congestion=congestion,fuel_index=fuel,time_limit=time_limit,llm_provider=provider)
         # Server-side authorization of optional paid provider is enforced in UI options and here.
         from Frontend.settings import allowed_providers
         if provider not in allowed_providers():
             raise ValueError("LLM provider is not configured on this server")
-        state=solve_routing(scenario,flights.to_dict("records"),demand.to_dict("records"))
+        profile_info={"name":"custom","matches_preset":False}
+        if scenario_profile:
+            try:
+                preset=load_scenario_profile(scenario_profile)["scenario"]
+            except ValueError:
+                preset=None
+            profile_info={"name":scenario_profile,
+                          "matches_preset":preset is not None and
+                          scenario.model_dump(exclude={"llm_provider"})==preset.model_dump(exclude={"llm_provider"})}
+        state=solve_routing(scenario,flights.to_dict("records"),demand.to_dict("records"),
+                            scenario_profile=profile_info,save_outputs=True)
         v=state["validation"]
+        report=state["final_report"]+partial_service_guidance(scenario,state["solution"].get("status"))
         allocation=state["solution"]["allocations"] if v["valid"] else []
         table=pd.DataFrame([[r["origin"],r["destination"]," → ".join(r["path"]),r["passengers"],
                     round(r["cost"],2),r["hours"],round(r["risk"],4)] for r in allocation],columns=ROUTE_COLUMNS)
@@ -34,9 +219,19 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
         metrics=(f"### {v['served']:,} / {v['demand']:,} served  ·  "
                  f"${v['total_cost']:,.0f} total cost  ·  {v['mean_hours']:.2f} h mean journey"
                  if v["valid"] else "### No validated allocation released")
-        plot_dir, plot_zip = save_run_plots(state,run_id=state["exports"]["run_id"])
-        return (state["final_report"],metrics,state["plan"],"\n".join(state["execution_log"]),
+        try:
+            plot_dir, plot_zip = save_run_plots(state,run_id=state["exports"]["run_id"])
+        except Exception:
+            # A UI optimization is one paired run. Roll back the just-written
+            # outputs if its plot bundle could not be completed.
+            shutil.rmtree(state["exports"]["directory"],ignore_errors=True)
+            raise
+        run_id=state["exports"]["run_id"]
+        saved_runs=list_saved_runs()
+        return (report,metrics,state["plan"],"\n".join(state["execution_log"]),
                 table,network_plot(airports,state["flights"],load),capacity_plot(safe_caps),v,csv_path,json_path,
-                str(plot_zip),state["exports"]["log"])
+                str(plot_zip),state["exports"]["log"],state["exports"]["scenario"],
+                gr.update(choices=saved_runs,value=run_id),
+                gr.update(choices=saved_runs,value=[]))
     except (ValueError,ValidationError,TypeError,KeyError) as exc:
         raise gr.Error(str(exc)[:600]) from exc

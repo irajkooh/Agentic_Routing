@@ -1,28 +1,94 @@
 import gradio as gr
+import json
+import pandas as pd
 from pathlib import Path
 from Helpers.data_loader import load_inputs
-from Frontend.callbacks import run_routing,ROUTE_COLUMNS
+from Frontend.callbacks import (
+    apply_scenario_json,
+    convert_request_to_scenario_json,
+    invalidate_scenario_conversion,
+    load_scenario_preset,
+    require_scenario_apply,
+    save_dashboard_scenario,
+    run_routing,
+    ROUTE_COLUMNS,
+)
 from Frontend.visualizations import network_plot
 from Frontend.workflow_view import create_workflow_view
-from Frontend.settings import allowed_providers
-from Prompts import load_prompt
+from Frontend.settings import allowed_providers, default_provider
 from Backend.model_store import model_inventory
+from Helpers.scenario_profiles import list_scenario_profiles, load_scenario_profile, scenario_control_values
+from Frontend.system_chat import FAQS, chat_answer, submit_chat_question
+from Helpers.run_history import (
+    RUNS_ROOT,
+    delete_button_state,
+    delete_saved_runs,
+    list_saved_runs,
+    load_run_details,
+    load_run_plot,
+    refresh_run_choices,
+)
 
 def create_ui():
     airports,flights,demand=load_inputs()
+    profile_names=list_scenario_profiles()
+    if "baseline" not in profile_names:
+        raise ValueError("Scenarios/baseline.json is required")
+    baseline_profile=load_scenario_profile("baseline")
+    baseline=baseline_profile["scenario"]
+    demand=pd.DataFrame(baseline_profile["input_data"]["demand"],columns=["origin","destination","passengers"])
+    flights=pd.DataFrame(baseline_profile["input_data"]["flights"],columns=["origin","destination","capacity","cost","hours","risk"])
+    run_choices=list_saved_runs()
+    selected_run=run_choices[0] if run_choices else None
+    initial_run=load_run_details(selected_run)
     css=Path(__file__).with_name("styles.css").read_text(encoding="utf-8")
     theme=gr.themes.Soft(primary_hue="teal",secondary_hue="blue")
     with gr.Blocks(title="Agentic_Routing",theme=theme,css=css,analytics_enabled=False) as demo:
         gr.Markdown("# Agentic_Routing\nMulti-source passenger routing · Synthetic airline network",elem_id="app-title")
         with gr.Row():
-            run=gr.Button("Optimize routing",variant="primary",scale=2)
+            run=gr.Button("Optimize routing",variant="primary",scale=2,interactive=False)
             reset=gr.Button("Reset input tables",scale=1)
+        run_readiness=gr.Markdown("🔒 **Not ready:** convert the planning note, review the JSON, then apply it.")
         report=gr.Markdown("Set objectives and run the optimizer. All flight records are synthetic.")
-        with gr.Tabs():
+        conversion_ready=gr.State(False)
+        with gr.Tabs(elem_id="main-tabs"):
+            with gr.Tab("Workflow"):
+                create_workflow_view()
             with gr.Tab("Dashboard"):
                 metrics=gr.Markdown("### 8 airports · 800 baseline passengers · 12 flight connections")
-                request=gr.Textbox(label="Routing request / planning note",value=load_prompt("default_request"),lines=2,max_lines=5)
-                gr.Markdown("Numeric controls on the Inputs and Simulation tabs are authoritative; the optional LLM summarizes the request.")
+                profile=gr.Dropdown(profile_names,value="baseline",label="Synthetic scenario preset (edit JSON in Scenarios/ before launching)",elem_id="scenario-profile")
+                with gr.Row():
+                    new_scenario_name=gr.Textbox(label="New scenario name",placeholder="Winter disruption scenario",scale=3)
+                    save_scenario=gr.Button("Save current scenario as preset",scale=2,
+                                            interactive=True,elem_id="save-scenario-button")
+                scenario_save_status=gr.Markdown(
+                    "Save the current settings and Inputs tables at any time. Optimization still requires "
+                    "converting the planning note, reviewing the JSON, and clicking **Apply JSON to controls**. "
+                    "Names can include spaces, such as `scenario_1`."
+                )
+                request=gr.Textbox(label="Routing request / planning note",value=baseline.request,lines=2,max_lines=5)
+                provider=gr.Dropdown(allowed_providers(),value=default_provider(),
+                    label="LLM provider for scenario conversion and Chat",elem_id="llm-provider")
+                with gr.Row():
+                    convert_scenario=gr.Button("Convert text to scenario JSON")
+                    apply_scenario=gr.Button("Apply JSON to controls")
+                scenario_json=gr.Textbox(label="Scenario JSON (editable before applying)",lines=14,
+                                         interactive=True,elem_id="scenario-json-editor",
+                                         placeholder="Convert scenario text or paste a validated Scenario JSON object here.")
+                scenario_apply_status=gr.Markdown()
+                gr.Markdown("Edit preset JSON files in `Scenarios/` before launching, or write a planning note, select Ollama or OpenAI above, and convert it to JSON. Review the JSON, then Apply to load its routing values into the controls. See `Scenarios/README.md` for field meanings and examples.")
+                with gr.Accordion("Scenario field guide",open=False):
+                    gr.Markdown("""
+                    - **Weights [cost, time, risk]** are relative priorities (for example, `[50, 30, 20]`); they are normalized automatically.
+                    - **Demand factor** multiplies passenger counts: `1.20` is 20% more demand; `0.90` is 10% less.
+                    - **Capacity factor** is the fraction of original seats left available. **Reserve seats** are held back after that factor: usable seats = capacity × factor × (1 − reserve).
+                    - **Maximum stops** counts intermediate airports (`0` means direct only); **maximum journey hours** is the route limit; **connection allowance** is added per transfer.
+                    - **Close airport** removes every flight to and from that airport. **Allow partial service** authorizes serving fewer passengers only if full service is infeasible.
+                    - **Use synthetic predictions** replaces table estimates for demand, cost, and risk. Weekend, weather, congestion, and fuel settings feed those models.
+                    - **Solver time limit** is measured in seconds. A time-limited feasible solution may not be proven optimal.
+
+                    The field-by-field ranges and examples are in `Scenarios/README.md`.
+                    """)
                 graph=gr.Plot(value=network_plot(airports,flights.to_dict("records")),label="Routing network")
             with gr.Tab("Inputs"):
                 gr.Markdown("### Passenger demand")
@@ -32,20 +98,35 @@ def create_ui():
                 flight_input=gr.Dataframe(value=flights,datatype=["str","str","number","number","number","number"],
                     interactive=True,row_count=(len(flights),"dynamic"),col_count=(6,"fixed"),type="pandas")
                 with gr.Row():
-                    cost=gr.Slider(0,100,value=50,label="Cost weight")
-                    time=gr.Slider(0,100,value=30,label="Time weight")
-                    risk=gr.Slider(0,100,value=20,label="Delay risk weight")
+                    cost=gr.Slider(0,100,value=baseline.weights[0],label="Cost weight")
+                    time=gr.Slider(0,100,value=baseline.weights[1],label="Time weight")
+                    risk=gr.Slider(0,100,value=baseline.weights[2],label="Delay risk weight")
                 with gr.Row():
-                    spare=gr.Slider(0,50,value=0,step=1,label="Reserve seats (%)")
-                    max_stops=gr.Slider(0,3,value=1,step=1,label="Maximum stops")
-                    max_hours=gr.Slider(1,24,value=12,step=.5,label="Maximum journey hours")
-                    connection=gr.Slider(0,4,value=1,step=.25,label="Connection allowance (h)")
+                    spare=gr.Slider(0,50,value=baseline.spare_capacity*100,step=1,label="Reserve seats (%)")
+                    max_stops=gr.Slider(0,3,value=baseline.max_stops,step=1,label="Maximum stops")
+                    max_hours=gr.Slider(1,24,value=baseline.max_hours,step=.5,label="Maximum journey hours")
+                    connection=gr.Slider(0,4,value=baseline.connection_hours,step=.25,label="Connection allowance (h)")
             with gr.Tab("Agents"):
                 gr.Markdown("### Supervisor · Network · Demand · Risk · Cost · Routing · Optimization · Validation · Disruption")
                 plan=gr.Textbox(label="Supervisor interpretation",interactive=False,lines=3)
                 log=gr.Textbox(label="Execution log",interactive=False,lines=12)
-            with gr.Tab("Workflow"):
-                create_workflow_view()
+            with gr.Tab("Chat"):
+                gr.Markdown("Ask about the Agentic_Routing pilot. Answers use the current files in `Data/` and `Docs/`, cite their sources, and say when the knowledge base does not contain the answer. Select a configured provider in Settings.")
+                chatbot=gr.Chatbot(type="messages",height=420,
+                    value=[{"role":"assistant","content":"Hi! Ask me about the agents, scenarios, optimization, predictions, or saved results."}],
+                    elem_id="system-help-chat",allow_tags=False)
+                with gr.Row():
+                    chat_input=gr.Textbox(label="Ask a system question",placeholder="Type a question about this pilot…",scale=5)
+                    chat_send=gr.Button("Ask",variant="primary",scale=1)
+                gr.Markdown("### Common questions")
+                faq_buttons=[]
+                with gr.Row():
+                    with gr.Column():
+                        for index,faq in enumerate(FAQS[:5],start=1):
+                            faq_buttons.append(gr.Button(faq["question"],elem_id=f"system-faq-{index}"))
+                    with gr.Column():
+                        for index,faq in enumerate(FAQS[5:],start=6):
+                            faq_buttons.append(gr.Button(faq["question"],elem_id=f"system-faq-{index}"))
             with gr.Tab("Results"):
                 routes=gr.Dataframe(headers=ROUTE_COLUMNS,interactive=False)
                 caps=gr.Plot(label="Flight capacity utilization")
@@ -55,21 +136,58 @@ def create_ui():
                     json_export=gr.File(label="Routing report (JSON)",interactive=False)
                     plots_export=gr.File(label="All interactive plots (ZIP)",interactive=False)
                     log_export=gr.File(label="Execution log (TXT)",interactive=False)
+                    scenario_export=gr.File(label="Scenario used (JSON)",interactive=False)
+            with gr.Tab("Runs"):
+                gr.Markdown("Browse timestamped optimization folders and inspect the same reports, inputs, logs, and plots saved under `Outputs/Runs/`.")
+                with gr.Row():
+                    run_select=gr.Dropdown(choices=run_choices,value=selected_run,label="Saved optimization run",scale=4)
+                    refresh_runs=gr.Button("Refresh runs",scale=1)
+                with gr.Row():
+                    delete_selection=gr.Dropdown(choices=run_choices,value=[],multiselect=True,
+                        label="Runs to delete (select multiple)",scale=3)
+                    delete_all_runs=gr.Checkbox(label="Delete all saved runs",value=False,scale=1)
+                with gr.Row():
+                    confirm_delete_runs=gr.Checkbox(label="I understand this permanently deletes the selected run folders",value=False,scale=3)
+                    delete_runs_button=gr.Button("Delete selected runs",variant="stop",interactive=False,scale=2)
+                delete_status=gr.Markdown()
+                run_summary=gr.Markdown(value=initial_run[0])
+                with gr.Accordion("Saved run files (same contents as Outputs/Runs)",open=False):
+                    run_files=gr.File(value=initial_run[5],label="Run files and plot files",file_count="multiple",interactive=False)
+                with gr.Tabs():
+                    with gr.Tab("Solution"):
+                        run_routes=gr.Dataframe(value=initial_run[1],headers=ROUTE_COLUMNS,interactive=False,label="Route allocations")
+                    with gr.Tab("Routing report"):
+                        gr.Markdown("**Full run report** · Solver plan, route allocations, validation checks, and run metadata.")
+                        run_report=gr.Code(value=initial_run[2],language="json",lines=14,show_line_numbers=True,
+                                           interactive=False,label="Routing report",elem_id="run-report-view")
+                    with gr.Tab("Scenario and inputs"):
+                        gr.Markdown("**Exact inputs used for this run** · Scenario settings, flight rows, and passenger demand rows.")
+                        run_scenario=gr.Code(value=initial_run[3],language="json",lines=14,show_line_numbers=True,
+                                             interactive=False,label="Scenario and input snapshot",elem_id="run-scenario-view")
+                    with gr.Tab("Execution log"):
+                        gr.Markdown("**Run event trace** · Read-only log saved with this optimization.")
+                        run_log=gr.Code(value=initial_run[4],language="shell",lines=14,show_line_numbers=True,
+                                        interactive=False,label="Execution log",elem_id="run-log-view")
+                    with gr.Tab("Plots"):
+                        gr.Markdown("Select an HTML or SVG plot to open it in a new browser tab.")
+                        with gr.Row():
+                            run_plot_select=gr.Dropdown(choices=initial_run[6]["choices"],value=initial_run[6]["value"],label="Select plot",scale=4)
+                            run_plot_file=gr.File(value=initial_run[7],label="Open or download selected plot",interactive=False,scale=2)
             with gr.Tab("Simulation"):
                 gr.Markdown("### Disruption scenario\nThese controls update the network before the next optimization.")
-                closed=gr.Dropdown(["None"]+airports.airport.tolist(),value="None",label="Airport closure")
-                cap_factor=gr.Slider(0,100,value=100,step=5,label="Remaining capacity (%)")
-                demand_factor=gr.Slider(0,3,value=1,step=.05,label="Demand multiplier")
-                partial=gr.Checkbox(value=False,label="If full service is infeasible, explicitly authorize partial-service recovery")
+                closed=gr.Dropdown(["None"]+airports.airport.tolist(),value=baseline.closed_airport,label="Airport closure")
+                cap_factor=gr.Slider(0,100,value=baseline.capacity_factor*100,step=5,label="Remaining capacity (%)")
+                demand_factor=gr.Slider(0,3,value=baseline.demand_factor,step=.05,label="Demand multiplier")
+                partial=gr.Checkbox(value=baseline.allow_partial,label="If full service is infeasible, explicitly authorize partial-service recovery")
                 gr.Markdown("### Synthetic predictive models")
-                predictions=gr.Checkbox(value=False,label="Use synthetic demand, risk and cost predictions (replaces table estimates)")
-                weekend=gr.Checkbox(value=False,label="Weekend demand forecast")
+                predictions=gr.Checkbox(value=baseline.use_predictions,label="Use synthetic demand, risk and cost predictions (replaces table estimates)")
+                weekend=gr.Checkbox(value=baseline.weekend,label="Weekend demand forecast")
                 with gr.Row():
-                    weather=gr.Slider(0,1,value=.3,step=.05,label="Weather severity")
-                    congestion=gr.Slider(0,1,value=.3,step=.05,label="Congestion")
-                    fuel=gr.Slider(.8,1.3,value=1,step=.05,label="Fuel price index")
+                    weather=gr.Slider(0,1,value=baseline.weather,step=.05,label="Weather severity")
+                    congestion=gr.Slider(0,1,value=baseline.congestion,step=.05,label="Congestion")
+                    fuel=gr.Slider(.8,1.3,value=baseline.fuel_index,step=.05,label="Fuel price index")
+                    time_limit=gr.Slider(1,60,value=baseline.time_limit,step=1,label="Solver time limit (s)")
             with gr.Tab("Settings"):
-                provider=gr.Dropdown(allowed_providers(),value="none",label="Supervisor LLM provider")
                 gr.Markdown("### Deployed model performance")
                 gr.Dataframe(
                     headers=["Model","Algorithm","Release","Train rows","Test rows","Held-out metrics","Artifact status"],
@@ -81,8 +199,66 @@ def create_ui():
                     "Default mode requires no API key. Optional cloud providers are enabled by server environment variables. "
                     "Synthetic models are demonstrations only. Fixed flight-leg graph and fixed connection allowance; not an operational schedule.")
         inputs=[request,demand_input,flight_input,cost,time,risk,spare,max_stops,max_hours,connection,
-                closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,fuel,provider]
-        outputs=[report,metrics,plan,log,routes,graph,caps,validation,csv_export,json_export,plots_export,log_export]
+                closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit,provider,profile,conversion_ready]
+        outputs=[report,metrics,plan,log,routes,graph,caps,validation,csv_export,json_export,plots_export,log_export,scenario_export,
+                 run_select,delete_selection]
+        profile_controls=[request,cost,time,risk,spare,max_stops,max_hours,connection,closed,cap_factor,
+                          demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit]
+        profile.select(load_scenario_preset,inputs=profile,
+                       outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,conversion_ready,run_readiness],queue=False)
+        save_scenario.click(save_dashboard_scenario,
+            inputs=[new_scenario_name,request,cost,time,risk,spare,max_stops,max_hours,connection,
+                    closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,
+                    fuel,time_limit,provider,demand_input,flight_input,conversion_ready],
+            outputs=[profile,scenario_save_status,run,save_scenario],queue=False)
+        convert_scenario.click(convert_request_to_scenario_json,
+            inputs=[request,cost,time,risk,spare,max_stops,max_hours,connection,closed,cap_factor,
+                    demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit,provider,flight_input],
+            outputs=[scenario_json,conversion_ready],queue=False)
+        apply_scenario.click(apply_scenario_json,inputs=[scenario_json,demand_input,flight_input,conversion_ready],
+            outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,conversion_ready,run_readiness],queue=False)
+        request.input(invalidate_scenario_conversion,
+            outputs=[run,save_scenario,scenario_apply_status,run_readiness,conversion_ready],queue=False)
+        scenario_json.change(require_scenario_apply,outputs=[run,save_scenario,scenario_apply_status,run_readiness],queue=False)
+        run_select.change(load_run_details,inputs=run_select,
+            outputs=[run_summary,run_routes,run_report,run_scenario,run_log,run_files,run_plot_select,run_plot_file],queue=False)
+        plot_root_js=json.dumps(str(RUNS_ROOT.resolve()))
+        open_plot_js=f"""(runId, plotName) => {{
+            const plotRoot = {plot_root_js};
+            if (runId && plotName && /\\.(html|svg)$/i.test(plotName)) {{
+                const filePath = `${{plotRoot}}/${{runId}}/plots/${{plotName}}`;
+                window.open(`${{window.location.origin}}/gradio_api/file=${{encodeURI(filePath)}}`, "_blank");
+            }}
+            return [runId, plotName];
+        }}"""
+        run_plot_select.input(
+            load_run_plot,
+            inputs=[run_select,run_plot_select],
+            outputs=run_plot_file,
+            queue=False,
+            js=open_plot_js,
+        )
+        refresh_runs.click(refresh_run_choices,inputs=[run_select,delete_selection],
+            outputs=[run_select,delete_selection],queue=False)
+        delete_selection.change(delete_button_state,inputs=[delete_selection,delete_all_runs,confirm_delete_runs],
+            outputs=delete_runs_button,queue=False)
+        delete_all_runs.change(delete_button_state,inputs=[delete_selection,delete_all_runs,confirm_delete_runs],
+            outputs=delete_runs_button,queue=False)
+        confirm_delete_runs.change(delete_button_state,inputs=[delete_selection,delete_all_runs,confirm_delete_runs],
+            outputs=delete_runs_button,queue=False)
+        delete_runs_button.click(delete_saved_runs,
+            inputs=[delete_selection,delete_all_runs,confirm_delete_runs],
+            outputs=[run_select,delete_selection,delete_all_runs,delete_runs_button,delete_status,
+                     run_summary,run_routes,run_report,run_scenario,run_log,run_files,run_plot_select,run_plot_file],
+            queue=False)
+        chat_input.submit(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=False)
+        chat_send.click(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=False)
+        def faq_handler(question):
+            def respond(history,selected_provider):
+                return chat_answer(question,history,selected_provider)
+            return respond
+        for faq,button in zip(FAQS,faq_buttons):
+            button.click(faq_handler(faq["question"]),inputs=[chatbot,provider],outputs=chatbot,queue=False)
         run.click(run_routing,inputs=inputs,outputs=outputs,concurrency_limit=2,api_name="optimize")
         reset.click(lambda:(demand.copy(),flights.copy()),outputs=[demand_input,flight_input],queue=False)
     return demo

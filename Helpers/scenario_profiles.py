@@ -1,0 +1,107 @@
+"""Load editable, synthetic routing scenario profiles from Scenarios/."""
+import json
+import re
+from pathlib import Path
+
+from Backend.schemas import Scenario, parse_records
+from Helpers.config import ROOT
+from Helpers.data_loader import load_inputs
+from Prompts import load_prompt
+
+SCENARIO_DIR = ROOT / "Scenarios"
+_PROFILE_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+
+
+def list_scenario_profiles():
+    """Return profile names in stable order without loading profile contents."""
+    if not SCENARIO_DIR.is_dir():
+        return []
+    return sorted(path.stem for path in SCENARIO_DIR.glob("*.json") if _PROFILE_NAME.fullmatch(path.stem))
+
+
+def load_scenario_profile(name):
+    """Load one complete editable preset, including its raw table defaults."""
+    if not isinstance(name, str) or not _PROFILE_NAME.fullmatch(name):
+        raise ValueError("Choose a valid synthetic scenario profile")
+    path = SCENARIO_DIR / f"{name}.json"
+    if not path.is_file():
+        raise ValueError(f"Unknown synthetic scenario profile: {name}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        scenario_data = dict(data["scenario"])
+        if not scenario_data.get("request"):
+            scenario_data["request"] = load_prompt("default_request")
+        scenario = Scenario.model_validate(scenario_data)
+        airports, default_flights, default_demand = load_inputs()
+        input_data = data.get("input_data", {})
+        raw_flights = input_data.get("flights", default_flights.to_dict("records"))
+        raw_demand = input_data.get("demand", default_demand.to_dict("records"))
+        flights, demand = parse_records(raw_flights, raw_demand, airports.airport.tolist())
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise ValueError(f"Could not load scenario profile {name}: {exc}") from exc
+    return {"name": name, "description": str(data.get("description", "")),
+            "scenario": scenario, "input_data": {"flights": flights, "demand": demand},
+            "field_guide": data.get("field_guide", {})}
+
+
+def save_scenario_profile(name, scenario, flights, demand):
+    """Save a validated user-created scenario without replacing an existing preset."""
+    if not isinstance(name, str):
+        raise ValueError("Enter a name for the new scenario.")
+    name = name.strip()
+    if name.lower().endswith(".json"):
+        name = name[:-5]
+    name = re.sub(r"[^a-z0-9_-]+", "_", name.lower()).strip("_-")
+    if not name or not _PROFILE_NAME.fullmatch(name):
+        raise ValueError("Enter a scenario name containing at least one letter or number.")
+    path = SCENARIO_DIR / f"{name}.json"
+    if path.exists():
+        raise ValueError(f"Scenario '{name}' already exists. Choose a different preset name.")
+    scenario = Scenario.model_validate(scenario)
+    airports, _, _ = load_inputs()
+    validated_flights, validated_demand = parse_records(
+        flights, demand, airports.airport.tolist()
+    )
+    if not SCENARIO_DIR.is_dir():
+        SCENARIO_DIR.mkdir(parents=True)
+    baseline = json.loads((SCENARIO_DIR / "baseline.json").read_text(encoding="utf-8"))
+    data = {
+        "description": f"User-created scenario: {name.replace('_', ' ').replace('-', ' ')}.",
+        "scenario": scenario.model_dump(mode="json"),
+        "field_guide": baseline["field_guide"],
+        "input_data": {
+            "source": "Saved from the Dashboard using the current editable inputs.",
+            "flights": validated_flights,
+            "demand": validated_demand,
+        },
+    }
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return name
+
+
+def scenario_to_control_values(scenario):
+    """Return UI controls from a validated Scenario model."""
+    return (
+        scenario.request,
+        *scenario.weights,
+        scenario.spare_capacity * 100,
+        scenario.max_stops,
+        scenario.max_hours,
+        scenario.connection_hours,
+        scenario.closed_airport,
+        scenario.capacity_factor * 100,
+        scenario.demand_factor,
+        scenario.allow_partial,
+        scenario.use_predictions,
+        scenario.weekend,
+        scenario.weather,
+        scenario.congestion,
+        scenario.fuel_index,
+        scenario.time_limit,
+        scenario.llm_provider,
+    )
+
+
+def scenario_control_values(name):
+    """Return controls in the order used by the Gradio scenario preset event."""
+    return scenario_to_control_values(load_scenario_profile(name)["scenario"])

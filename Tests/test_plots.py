@@ -4,17 +4,20 @@ import shutil
 import zipfile
 from pathlib import Path
 from Agents.tools import solve_routing
-import Plots.plot_manager as plot_manager
-from Plots.plot_manager import FIGURE_NAMES, save_run_plots
+import Helpers.plot_manager as plot_manager
+from Helpers.plot_manager import FIGURE_NAMES, save_run_plots
+from Helpers.plot_manager import _network_figure
 
 def test_plots_per_run(tmp_path):
     s=solve_routing()
-    runs=tmp_path/"Plots"/"Runs"
+    runs=tmp_path/"Outputs"/"Runs"
     assert not runs.exists()
     d1,z1=save_run_plots(s,root=runs)
     d2,z2=save_run_plots(s,root=runs,kind="startup")
     assert runs.is_dir()
     assert d1 != d2
+    assert d1.name == d2.name == "plots"
+    assert d1.parent.parent == d2.parent.parent == runs
     for d,z in ((d1,z1),(d2,z2)):
         m=json.loads((d/"manifest.json").read_text())
         assert len(m["figures"])==9
@@ -50,6 +53,19 @@ def test_app_startup_does_not_create_run_plots():
            if isinstance(node,ast.Call) and isinstance(node.func,ast.Name)}
     assert "save_run_plots" not in calls
 
+
+def test_network_plot_places_airports_and_flight_legs_on_us_map():
+    state=solve_routing()
+    figure=_network_figure(state)
+    assert figure.layout.geo.scope=="usa"
+    assert figure.layout.title.text.startswith("Synthetic US airport network")
+    assert len(figure.data)==len(state["flights"])+3
+    assert all(trace.type=="scattergeo" for trace in figure.data)
+    airport_trace=next(trace for trace in figure.data if trace.name=="Source")
+    assert set(airport_trace.text)=={"ORD","JFK","BOS"}
+    assert set(airport_trace.lon)=={-87.9048,-73.7781,-71.0096}
+    assert all(not trace.showlegend for trace in figure.data[3:])
+
 def test_infeasible_plot_bundle(tmp_path):
     s=solve_routing({"closed_airport":"ATL"})
     d,_=save_run_plots(s,root=tmp_path)
@@ -79,12 +95,10 @@ def test_plot_bundle_rebuilds_if_run_directory_disappears(tmp_path, monkeypatch)
     assert (directory/"manifest.json").is_file()
     assert archive.is_file()
 
-def test_plots_are_saved_only_in_run_folder():
+def test_plots_are_saved_only_in_run_folder(tmp_path):
     s=solve_routing()
-    directory,_=save_run_plots(s)
-    latest=Path(__file__).resolve().parents[1]/"Plots"
-    assert directory.parent==latest/"Runs"
+    directory,_=save_run_plots(s,root=tmp_path,run_id="test-run")
+    assert directory==tmp_path/"test-run"/"plots"
+    assert not (Path(__file__).resolve().parents[1]/"Plots").exists()
     assert all((directory/name).is_file() for name in FIGURE_NAMES)
     assert (directory/"plotly.min.js").is_file()
-    assert not (latest/"index.html").exists()
-    assert not (latest/"html").exists()

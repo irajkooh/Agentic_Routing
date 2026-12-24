@@ -1,6 +1,6 @@
 # Coding instructions
 
-Keep the nine capitalized master folders. Frontend and LangGraph agents are adapters;
+Keep the nine capitalized master folders. Keep editable presets in Scenarios/. Frontend and LangGraph agents are adapters;
 Backend functions must remain independently testable. Never use an LLM to calculate or validate
 allocations. Use synthetic fixtures, type-safe shared state, integer constraints, and explicit
 solver status. Do not silently relax hard constraints or publish user credentials. On changes
@@ -12,4 +12,7 @@ All repository-authored LLM prompts and default example requests belong in Promp
 
 Use approved pre-trained model artifacts at inference; never train during a routing request.
 Offline training goes through Helpers.train_models. Preserve release metadata and evaluation.
-Save nine run-specific plots via Plots.plot_manager; do not commit generated Plots/Runs/.
+Save nine run-specific plots via Helpers.plot_manager under Outputs/Runs/<run-id>/plots/.
+Do not commit generated Outputs/Runs/.
+Name each run with the machine's local timestamp and numeric UTC offset
+(YYYYMMDDTHHMMSS±HHMM); keep UTC creation metadata in the saved report.

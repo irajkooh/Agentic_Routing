@@ -1,30 +1,82 @@
+import pandas as pd
 import plotly.graph_objects as go
 
-POSITIONS={"ORD":(0,2),"JFK":(0,1),"BOS":(0,0),"ATL":(1,1.7),"DFW":(1,.3),
-           "LAX":(2,2),"SFO":(2,1),"SEA":(2,0)}
 
-def network_plot(airports,flights,loads=None):
-    loads=loads or {}
-    fig=go.Figure()
-    for f in flights:
-        a,b=f["origin"],f["destination"]
-        if a not in POSITIONS or b not in POSITIONS:
+AIRPORTS = {
+    "ORD": {"city": "Chicago", "role": "source", "lat": 41.9786, "lon": -87.9048},
+    "JFK": {"city": "New York", "role": "source", "lat": 40.6413, "lon": -73.7781},
+    "BOS": {"city": "Boston", "role": "source", "lat": 42.3656, "lon": -71.0096},
+    "ATL": {"city": "Atlanta", "role": "hub", "lat": 33.6407, "lon": -84.4277},
+    "DFW": {"city": "Dallas", "role": "hub", "lat": 32.8998, "lon": -97.0403},
+    "LAX": {"city": "Los Angeles", "role": "destination", "lat": 33.9416, "lon": -118.4085},
+    "SFO": {"city": "San Francisco", "role": "destination", "lat": 37.6213, "lon": -122.3790},
+    "SEA": {"city": "Seattle", "role": "destination", "lat": 47.4502, "lon": -122.3088},
+}
+ROLE_COLORS = {"source": "#2563eb", "hub": "#d97706", "destination": "#0f766e"}
+
+
+def _airport_frame(airports):
+    if isinstance(airports, pd.DataFrame):
+        frame = airports.copy()
+        for field in ("city", "role", "lat", "lon"):
+            if field not in frame:
+                frame[field] = frame.airport.map(lambda code: AIRPORTS.get(code, {}).get(field))
+        return frame
+    return pd.DataFrame([
+        {"airport": code, **AIRPORTS[code]} for code in airports if code in AIRPORTS
+    ])
+
+
+def network_plot(airports, flights, loads=None):
+    """Map synthetic US airports and flight legs at their geographic locations."""
+    loads = loads or {}
+    airport_frame = _airport_frame(airports)
+    locations = airport_frame.set_index("airport").to_dict("index")
+    fig = go.Figure()
+    flight_traces = []
+    for flight in flights:
+        origin, destination = flight["origin"], flight["destination"]
+        if origin not in locations or destination not in locations:
             continue
-        x,y=POSITIONS[a]; u,v=POSITIONS[b]
-        cap=f.get("available",f["capacity"])
-        n=loads.get(f"{a} → {b}",0)
-        fig.add_trace(go.Scatter(x=[x,u],y=[y,v],mode="lines",
-            line={"width":1+5*n/max(1,cap),"color":"#0f766e" if n else "#cbd5e1","dash":"solid" if cap else "dot"},
-            text=[f"{a} → {b}: {n}/{cap} seats"]*2,hoverinfo="text",showlegend=False))
-    for role,color in [("source","#2563eb"),("hub","#d97706"),("destination","#0f766e")]:
-        subset=airports[airports.role==role]
-        fig.add_trace(go.Scatter(x=[POSITIONS[a][0] for a in subset.airport],
-             y=[POSITIONS[a][1] for a in subset.airport],text=subset.airport,
-             mode="markers+text",textposition="top center",marker={"size":20,"color":color},
-             name=role.title(),hovertext=subset.city,hoverinfo="text"))
-    fig.update_layout(height=380,margin={"l":20,"r":20,"b":20,"t":20},
-        xaxis={"visible":False,"range":[-.25,2.25]},yaxis={"visible":False,"range":[-.4,2.4]},
-        legend={"orientation":"h","y":-.04},plot_bgcolor="rgba(0,0,0,0)",paper_bgcolor="rgba(0,0,0,0)")
+        start, end = locations[origin], locations[destination]
+        capacity = flight.get("available", flight.get("capacity", 0))
+        used = loads.get(f"{origin} → {destination}", 0)
+        utilization = used / max(1, capacity)
+        flight_traces.append(go.Scattergeo(
+            lat=[start["lat"], end["lat"]], lon=[start["lon"], end["lon"]],
+            mode="lines", line={"width": 1.3 + 4 * utilization,
+                                "color": "#0f766e" if used else "#94a3b8"},
+            text=[f"{origin} → {destination}: {used}/{capacity} seats"] * 2,
+            hoverinfo="text", showlegend=False, name=f"{origin} → {destination}",
+        ))
+    for role, color in ROLE_COLORS.items():
+        subset = airport_frame[airport_frame.role == role]
+        if subset.empty:
+            continue
+        fig.add_trace(go.Scattergeo(
+            lat=subset.lat, lon=subset.lon,
+            text=subset.airport, mode="markers+text", textposition="top center",
+            marker={"size": 11, "color": color, "line": {"color": "white", "width": 1}},
+            name=role.title(),
+            hovertext=[f"{row.airport} · {row.city}" for row in subset.itertuples()],
+            hoverinfo="text",
+        ))
+    for trace in flight_traces:
+        fig.add_trace(trace)
+    fig.update_layout(
+        title="Synthetic US airport network · line width shows allocated capacity",
+        height=520, margin={"l": 12, "r": 12, "b": 12, "t": 48},
+        legend={"orientation": "h", "y": 0.01, "x": 0.02},
+        geo={
+            "scope": "usa", "projection": {"type": "albers usa"},
+            "showland": True, "landcolor": "#f1f5f9",
+            "showlakes": True, "lakecolor": "#dbeafe",
+            "showcoastlines": True, "coastlinecolor": "#94a3b8",
+            "showsubunits": True, "subunitcolor": "#cbd5e1",
+            "showocean": True, "oceancolor": "#eff6ff",
+        },
+        paper_bgcolor="rgba(0,0,0,0)",
+    )
     return fig
 
 

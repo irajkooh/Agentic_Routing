@@ -46,12 +46,24 @@ and run `python Helpers/deploy_hf.py`. The script requires the destination Space
 
 ## Optional LLM
 
-Local: enable ENABLE_OLLAMA=true in .env after installing and serving Ollama, then select ollama.
+Local: enable ENABLE_OLLAMA=true in .env after installing and serving Ollama, restart the app, then select ollama from the provider dropdown beside the Dashboard scenario converter.
 Cloud: set ENABLE_OPENAI=true, OPENAI_API_KEY and OPENAI_MODEL using HF Space settings Secrets.
 Never commit API keys. Enabling a paid provider in a public Space can expose your billing to
 visitors; keep private or add authorization and rate limits before enabling.
 Ollama at localhost on your Mac cannot be reached by a separate HF Space.
+The configured provider supports optional supervisor summaries, explicit scenario text-to-JSON
+conversion, and Chat answers grounded in retrieved passages from `Data/` and `Docs/`. Chat uses a
+persistent Chroma index under ignored `.cache/`; it refreshes the index when source files change.
+Chat cites source files and is instructed to say it does not know when the indexed material does not
+support an answer. A configured provider is required for Chat answers. LLM calls do not calculate
+or validate routing allocations. Scenario conversion requires review before values are applied to
+controls.
 
 ## Pre-trained models and generated plots
 
-Commit the three approved joblib artifacts and their metadata/metrics together (the exact files are allowed by .gitignore). The GitHub workflow tests artifact integrity and inference before Space deployment. Restart the Space with the new complete model release. Never accept untrusted joblib files. Generated `Plots/Runs/` files are not committed and Space disk may be ephemeral; download results using the Results plot ZIP component.
+Commit the three approved joblib artifacts and their metadata/metrics together (the exact files are allowed by .gitignore). The GitHub workflow tests artifact integrity and inference before Space deployment. Restart the Space with the new complete model release. Never accept untrusted joblib files. Generated `Outputs/Runs/` files, including each run's `plots/` folder, are not committed and Space disk may be ephemeral; download results using the Results plot ZIP component.
+
+Each successful optimization also creates an `Outputs/Runs/<run-id>/` directory whose run ID begins
+with the computer's local timestamp and numeric UTC offset (`YYYYMMDDTHHMMSS±HHMM`), with its
+allocation, report, execution log, and `scenario.json` containing the exact effective settings and
+input rows. These output folders are runtime-generated and should not be committed.

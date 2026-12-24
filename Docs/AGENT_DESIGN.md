@@ -19,8 +19,12 @@ MCP tool runs the same validated synthetic workflow. Configure an MCP client to 
 
 ## Prompt management
 
-System prompts are centralized in Prompts/. Only supervisor_agent.txt is used for live LLM calls.
-The remaining agent nodes use deterministic algorithms or approved predictive models. There are
-no prompt templates for nodes that do not make LLM calls. See Prompts/README.md for the inventory.
+All repository-authored prompt text and the default request are centralized in Prompts/ and loaded
+with `from Prompts import load_prompt`. The optional supervisor summary, scenario text-to-JSON
+conversion, and free-form system help can call the configured LLM provider. Their prompts are
+`supervisor_agent.txt`, `scenario_json.txt`, and `system_chat.txt`. The other role prompts document
+agent responsibilities and guardrails; they are not sent to an LLM. Network, demand, risk, cost,
+routing, optimization, validation, and disruption remain backend-driven. An LLM never calculates
+or validates passenger allocations. See Prompts/README.md for the full inventory.
 
 Prediction agents load trusted pre-trained model artifacts from Trained-models/. Offline training is explicit via Helpers.train_models; no training occurs in LangGraph requests.

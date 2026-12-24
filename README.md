@@ -43,7 +43,7 @@ python -m Helpers.data_generator
 ```
 
 ### Gradio workflow
-On **Workflow**, turn on **Show agent workflow**. The included SVG is rendered with Mermaid from
+The **Workflow** tab opens first and shows the agent workflow by default. Its included SVG is rendered with Mermaid from
 the compiled LangGraph and checked against its current source. The accordion exposes the Mermaid
 source. It needs no internet at runtime.
 
@@ -52,10 +52,29 @@ All flight connections, costs, flight times, probabilities and historic rows are
 Real airport codes identify geographic examples only. Three fitted synthetic ML models are shipped in Trained-models/ and loaded for inference;
 they are never trained in a routing request. Held-out metrics and release metadata are included.
 Do not use their predictions for real aviation decisions.
-The default supervisor is deterministic; optional Ollama/OpenAI summarizes the natural-language note.
-Numeric controls remain authoritative (the LLM does not invent or silently change constraints).
+The default supervisor is deterministic. With a configured Ollama/OpenAI provider, users can
+describe a disruption in ordinary language; the Dashboard proposes validated settings, removes
+named directed flight legs, and shows warnings for approximations before applying it.
+The Chat tab retrieves current passages from `Data/` and `Docs/` using a local persistent Chroma
+vector store. A configured provider answers from those passages, cites the source files, and says
+when the knowledge base does not contain the answer. The index refreshes when source files change.
+The LLM does not calculate allocations or validation results.
 The graph assumes flight legs rather than actual flight-instance schedules, with a fixed connection time.
 It is not a booking, dispatch, air traffic control, or aircraft rotation system.
+
+### Editable scenario presets
+Edit a JSON preset before launching, or adjust the Dashboard settings and Inputs tables and choose
+**Save current scenario as preset** to create a new one. Selecting a preset loads its settings and
+input rows. The exact effective
+scenario and submitted flight and demand inputs are saved to `Outputs/Runs/<run-id>/scenario.json`.
+Use the field guide in [Scenarios/README.md](Scenarios/README.md) for units, ranges, and examples,
+or describe the scenario in plain language in Dashboard and convert it to reviewable JSON. Time-window
+airport closures are applied as full-scenario closures with a clear warning because this pilot has
+no flight-instance timetable. Editing the planning note or JSON disables optimization until the
+draft is reviewed and applied. Saving the current settings and input tables as a preset remains
+available at any time. Every optimization, including one using a saved
+preset, requires this Convert → review → Apply sequence. Selecting a preset loads its data but
+does not enable optimization; convert its planning note, review the JSON, and apply it first.
 
 ### Model release and plots
 The Settings tab displays the shipped model versions and held-out metrics. See
@@ -63,15 +82,23 @@ The Settings tab displays the shipped model versions and held-out metrics. See
 To train a separate candidate: `python -m Helpers.train_models --output-dir Outputs/Models/candidate`.
 Serving always loads the approved artifacts; stop the app before any replacement and restart it.
 
-The app starts without creating plot files or requiring a `Plots/Runs/` folder. Each completed
-optimization creates `Plots/Runs/<timestamp>-<kind>-<id>/` with nine interactive HTML reports and
-nine SVG previews; the folder is created automatically when the first run is saved. Open that
-run's HTML or SVG files from its folder. Download the interactive bundle from Results.
-See [Plots/README.md](Plots/README.md).
+The app starts without creating plot files or requiring a Runs folder. Each completed optimization
+creates `Outputs/Runs/<run-id>/` with the allocation, report, log, scenario snapshot, and a `plots/`
+subfolder containing nine interactive HTML reports and nine SVG previews. Open the HTML or SVG
+files in that run's `plots/` folder. With the recommended VS Code extension installed, HTML reports
+open in Chrome on a single click. Use the **Runs** tab to browse prior timestamped runs, inspect
+their reports, scenario snapshots, allocations and logs, and open or download plot files. Select
+several runs for deletion or choose **Delete all saved runs**.
+Run folder names use the computer's local date and time and include the numeric UTC offset, for
+example `20261224T153000-0600-optimization-a1b2c3d4`. The report and scenario metadata retain an
+ISO 8601 UTC creation timestamp.
+See [Docs/PLOT_EXPORTS.md](Docs/PLOT_EXPORTS.md).
 
 ### Learning and production guides
 Start with [HowItWorks.pdf](Docs/HowItWorks.pdf) for a code walkthrough, then read
 [changes_to_production.pdf](Docs/changes_to_production.pdf) for the production readiness plan.
+Editable Markdown sources are [HowItWorks.md](Docs/HowItWorks.md) and
+[Production_Readiness.md](Docs/Production_Readiness.md).
 The recommended real-airline production changes are not implemented.
 
 ### Deployment
@@ -84,15 +111,19 @@ CI tests run before opt-in Space uploads; no repository has been published by th
 - Frontend: Gradio, visualization, callback, workflow display.
 - Backend: schemas, network, routing, optimizer, predictors, validation.
 - Agents: nine LangGraph agents, shared state, tool interface and optional MCP server.
-- LLMs: optional local / cloud supervisor provider.
+- LLMs: optional local / cloud supervisor summaries, scenario-to-JSON conversion, and grounded
+  Chat answers. Chroma stores the searchable Data/Docs index under ignored `.cache/`.
 - Prompts: the optional supervisor system prompt and default UI request. See [Prompts/README.md](Prompts/README.md).
 - Data: reproducible synthetic CSV tables and configuration examples.
+- Scenarios: editable JSON presets in the project root. Edit them before launch or create a preset
+  from Dashboard using its current settings and input tables.
 - Outputs: each optimization creates a timestamped folder in `Outputs/Runs/` containing its
-  allocation CSV, JSON report, and execution log. The folder shares its run ID with `Plots/Runs/`.
-  Workflow source files are generated separately as needed.
-- Plots: nine HTML reports and SVG previews per optimization in `Plots/Runs/`.
+  allocation CSV, JSON report, execution log, and `scenario.json` with its exact settings and input
+  rows. The Runs tab browses these folders and can delete selected runs or all saved runs.
+- Run plots: nine HTML reports and SVG previews in `Outputs/Runs/<run-id>/plots/`, beside the other
+  artifacts for that optimization.
 - Trained-models: pre-trained joblib models with checksums, metadata and held-out evaluation.
-- Helpers: setup and deployment, export and data tools.
+- Helpers: setup and deployment, export and data tools, and plot generation.
 - Docs, Tests: technical documentation and executable acceptance tests.
 
 See [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md),

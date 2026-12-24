@@ -1,0 +1,65 @@
+import json
+
+import pytest
+
+from Helpers import run_history
+
+
+def _write_run(root, run_id):
+    directory=root/run_id
+    (directory/"plots").mkdir(parents=True)
+    report={"created_at_utc":"2026-12-24T18:00:00+00:00",
+            "solution":{"status":"OPTIMAL"},
+            "validation":{"valid":True,"served":12,"demand":12}}
+    snapshot={"run_id":run_id,"scenario":{"request":"Example"},
+              "input_data":{"flights":[],"demand":[]}}
+    (directory/"routing_report.json").write_text(json.dumps(report))
+    (directory/"scenario.json").write_text(json.dumps(snapshot))
+    (directory/"route_allocations.csv").write_text(
+        "Origin,Destination,Path,Passengers,Cost/person,Hours/person,Expected delayed legs/person\n"
+    )
+    (directory/"execution.log").write_text("Optimization complete\n")
+    (directory/"plots"/"01_network.html").write_text("<html></html>")
+    (directory/"plots"/"01_network.svg").write_text("<svg></svg>")
+    (directory/"plots"/"plots.zip").write_text("zip")
+
+
+def test_run_history_lists_and_loads_timestamped_artifacts(tmp_path,monkeypatch):
+    run_id="20261224T180000Z-optimization-test0001"
+    _write_run(tmp_path,run_id)
+    monkeypatch.setattr(run_history,"RUNS_ROOT",tmp_path)
+    assert run_history.list_saved_runs()==[run_id]
+    summary,routes,report,scenario,log,files,plots,plot=run_history.load_run_details(run_id)
+    assert run_id in summary and "OPTIMAL" in summary
+    assert routes.empty and json.loads(report)["solution"]["status"]=="OPTIMAL"
+    assert json.loads(scenario)["run_id"]==run_id and log=="Optimization complete\n"
+    assert report.startswith('{\n  "created_at_utc"') and scenario.startswith('{\n  "run_id"')
+    assert len(files)==7 and plots["value"]=="01_network.html"
+    assert plots["choices"]==["01_network.html","01_network.svg"]
+    assert plot.endswith("01_network.html")
+    assert run_history.load_run_plot(run_id,"01_network.html")==plot
+    assert run_history.load_run_plot(run_id,"01_network.svg").endswith("01_network.svg")
+    with pytest.raises(ValueError,match="HTML or SVG"):
+        run_history.load_run_plot(run_id,"plots.zip")
+
+
+def test_run_history_delete_selected_or_all_requires_confirmation(tmp_path,monkeypatch):
+    first="20261224T180000Z-optimization-first0001"
+    second="20261224T190000Z-optimization-second001"
+    _write_run(tmp_path,first)
+    _write_run(tmp_path,second)
+    monkeypatch.setattr(run_history,"RUNS_ROOT",tmp_path)
+    with pytest.raises(Exception,match="confirmation box"):
+        run_history.delete_saved_runs([first],False,False)
+    result=run_history.delete_saved_runs([first],False,True)
+    assert len(result)==13
+    assert not (tmp_path/first).exists() and (tmp_path/second).exists()
+    assert result[0]["choices"]==[second]
+    run_history.delete_saved_runs([],True,True)
+    assert run_history.list_saved_runs()==[]
+
+
+def test_run_history_rejects_path_traversal(tmp_path,monkeypatch):
+    monkeypatch.setattr(run_history,"RUNS_ROOT",tmp_path)
+    with pytest.raises(ValueError,match="Choose a saved run"):
+        run_history.load_run_details("../outside")
