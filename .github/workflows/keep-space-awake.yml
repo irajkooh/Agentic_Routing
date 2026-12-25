@@ -1,0 +1,58 @@
+name: Keep Hugging Face Space Awake
+
+on:
+  schedule:
+    - cron: "3/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep-hf-space-awake
+  cancel-in-progress: false
+
+jobs:
+  ping-space:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Resolve the current Space host
+        id: space
+        env:
+          SPACE_ID: irajkoohi/Agentic_Routing
+        run: |
+          set -euo pipefail
+          metadata="$(curl --fail --silent --show-error --location --max-time 20 \
+            "https://huggingface.co/api/spaces/${SPACE_ID}")"
+          host="$(python3 - "$metadata" <<'PY'
+          import json
+          import sys
+          from urllib.parse import urlparse
+          host = json.loads(sys.argv[1]).get("host", "")
+          parsed = urlparse(host)
+          if (parsed.scheme != "https" or not parsed.hostname or
+              not parsed.hostname.endswith(".hf.space") or parsed.username or
+              parsed.password or parsed.port or parsed.query or parsed.fragment or
+              parsed.path not in ("", "/")):
+              raise SystemExit("Hugging Face API returned an unexpected Space host")
+          print(f"https://{parsed.hostname}")
+          PY
+          )"
+          echo "Resolved public Space host: ${host}"
+          echo "url=${host%/}" >> "$GITHUB_OUTPUT"
+
+      - name: Ping the Space
+        env:
+          SPACE_URL: ${{ steps.space.outputs.url }}
+        run: |
+          set -euo pipefail
+          status="$(curl --location --silent --show-error --output /dev/null \
+            --write-out '%{http_code}' --retry 4 --retry-all-errors \
+            --retry-delay 15 --retry-max-time 180 --max-time 45 \
+            "${SPACE_URL}/")"
+          if [[ "$status" -lt 200 || "$status" -ge 400 ]]; then
+            echo "Space ping returned HTTP ${status}" >&2
+            exit 1
+          fi
+          echo "Space ping returned HTTP ${status}"

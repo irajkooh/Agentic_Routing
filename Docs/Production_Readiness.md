@@ -103,6 +103,10 @@ creation time in UTC.
 exact input rows, plus a nested `plots/` directory with the nine HTML/SVG chart pairs and bundle.
 Run folders are generated locally and ignored by Git. Hosted disk may be ephemeral.
 
+The GitHub Actions workflow `keep-space-awake.yml` pings the public Hugging Face Space every ten
+minutes to reduce free-tier inactivity sleeps. This is best-effort because scheduled GitHub Actions
+may be delayed, dropped, or disabled after prolonged repository inactivity.
+
 - Choose a durable report store, access policy, retention period, deletion process, and user-scoped
   download authorization before using private inputs.
 - Keep a deployment allowlist so uploads cannot include `.env`, `.venv`, local reports, or

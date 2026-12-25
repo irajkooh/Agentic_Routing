@@ -41,6 +41,16 @@ and DEPLOY_HF=true. Push main; workflow tests first, then uploads tracked source
 Inspect the Space build logs and app; initially disable optional LLM services.
 The deployment does not delete stale remote files; use a new empty Space for first deployment.
 
+### Keep the free Space active
+
+`.github/workflows/keep-space-awake.yml` pings the public Space host every 10 minutes and can also
+be started manually from GitHub Actions. It resolves the current host from the Hugging Face Space
+API, so it follows a host change when the Space SDK changes. On free `cpu-basic` hardware, Hugging
+Face pauses a Space after 48 hours without activity; a visitor request wakes it. The scheduled ping
+reduces idle sleeps but is best-effort: GitHub may delay or drop scheduled runs during high load,
+and repository schedules can be disabled after prolonged repository inactivity. Keep Actions
+enabled and check the workflow run history if the Space sleeps.
+
 For a local manual deployment after git commit, set HF_TOKEN and HF_USERNAME in the shell
 and run `python Helpers/deploy_hf.py`. The script requires the destination Space already exists.
 

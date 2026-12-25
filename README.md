@@ -105,6 +105,8 @@ The recommended real-airline production changes are not implemented.
 See [Docs/DEPLOYMENT.md](Docs/DEPLOYMENT.md) for GitHub and Hugging Face Spaces.
 Tracked source and approved model artifacts are deployed: never upload .venv, .env or generated plots.
 CI tests run before opt-in Space uploads; no repository has been published by this project.
+The scheduled `Keep Hugging Face Space Awake` workflow pings the configured Space every 10 minutes;
+see the deployment guide for its best-effort limits.
 
 ### Project layout
 
