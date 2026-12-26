@@ -9,15 +9,15 @@ python -m pytest Tests -q
 ```
 
 Run `.venv/bin/python -m pytest Tests -q` for the latest full result. The verified local-time run
-reported 72 passing tests; warning counts can change with dependency versions.
+reported 73 passing tests; warning counts can change with dependency versions.
 
 The suite covers optimizer constraints and recovery, independent validation, model release
-metadata and inference, prompt loading, scenario presets, Dashboard preset creation, natural-language
+metadata and inference, prompt loading, scenario presets, preset creation from the Optimize tab, natural-language
 flight-removal drafts and warnings, Chroma knowledge-base parsing and Chat grounding, source-change
 fingerprints, and provider message construction,
-provider fallback, the Gradio interface and callbacks, workflow diagram consistency, and plot
-exports. Plot tests check nine interactive HTML reports, nine SVG previews, the offline Plotly
-runtime, run manifest, and ZIP archive.
+provider fallback, the Gradio interface and callbacks, tab order, workflow diagram consistency,
+UTF-8 CSV export, and plot exports. Plot tests check nine interactive HTML reports, nine SVG
+previews, the offline Plotly runtime, run manifest, and ZIP archive.
 
 ## Synthetic baseline
 
@@ -37,7 +37,7 @@ previews, `manifest.json`, the local Plotly JavaScript dependency, and `plots.zi
 failure removes that run's output folder so an incomplete bundle cannot leave a partial run.
 Generated `Outputs/Runs/` files are excluded from Git.
 
-The Workflow tab is first and shows the workflow panel by default. Optional live LLM providers and
+The Workflow tab is first and shows the workflow panel by default. Chat follows Results. Optional live LLM providers and
 Hugging Face deployment require their own service configuration and are not exercised by the local
 test suite. The warning count can change with dependency versions; warnings do not indicate failed
 tests.

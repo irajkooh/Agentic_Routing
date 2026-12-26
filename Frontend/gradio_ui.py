@@ -54,7 +54,7 @@ def create_ui():
         with gr.Tabs(elem_id="main-tabs"):
             with gr.Tab("Workflow"):
                 create_workflow_view()
-            with gr.Tab("Dashboard"):
+            with gr.Tab("Optimize"):
                 metrics=gr.Markdown("### 8 airports · 800 baseline passengers · 12 flight connections")
                 profile=gr.Dropdown(profile_names,value="baseline",label="Synthetic scenario preset (edit JSON in Scenarios/ before launching)",elem_id="scenario-profile")
                 with gr.Row():
@@ -110,6 +110,16 @@ def create_ui():
                 gr.Markdown("### Supervisor · Network · Demand · Risk · Cost · Routing · Optimization · Validation · Disruption")
                 plan=gr.Textbox(label="Supervisor interpretation",interactive=False,lines=3)
                 log=gr.Textbox(label="Execution log",interactive=False,lines=12)
+            with gr.Tab("Results"):
+                routes=gr.Dataframe(headers=ROUTE_COLUMNS,interactive=False)
+                caps=gr.Plot(label="Flight capacity utilization")
+                validation=gr.JSON(label="Independent validation and metrics")
+                with gr.Row():
+                    csv_export=gr.File(label="Route allocations (CSV)",interactive=False)
+                    json_export=gr.File(label="Routing report (JSON)",interactive=False)
+                    plots_export=gr.File(label="All interactive plots (ZIP)",interactive=False)
+                    log_export=gr.File(label="Execution log (TXT)",interactive=False)
+                    scenario_export=gr.File(label="Scenario used (JSON)",interactive=False)
             with gr.Tab("Chat"):
                 gr.Markdown("Ask about the Agentic_Routing pilot. Answers use the current files in `Data/` and `Docs/`, cite their sources, and say when the knowledge base does not contain the answer. Select a configured provider in Settings.")
                 chatbot=gr.Chatbot(type="messages",height=420,
@@ -127,16 +137,6 @@ def create_ui():
                     with gr.Column():
                         for index,faq in enumerate(FAQS[5:],start=6):
                             faq_buttons.append(gr.Button(faq["question"],elem_id=f"system-faq-{index}"))
-            with gr.Tab("Results"):
-                routes=gr.Dataframe(headers=ROUTE_COLUMNS,interactive=False)
-                caps=gr.Plot(label="Flight capacity utilization")
-                validation=gr.JSON(label="Independent validation and metrics")
-                with gr.Row():
-                    csv_export=gr.File(label="Route allocations (CSV)",interactive=False)
-                    json_export=gr.File(label="Routing report (JSON)",interactive=False)
-                    plots_export=gr.File(label="All interactive plots (ZIP)",interactive=False)
-                    log_export=gr.File(label="Execution log (TXT)",interactive=False)
-                    scenario_export=gr.File(label="Scenario used (JSON)",interactive=False)
             with gr.Tab("Runs"):
                 gr.Markdown("Browse timestamped optimization folders and inspect the same reports, inputs, logs, and plots saved under `Outputs/Runs/`.")
                 with gr.Row():

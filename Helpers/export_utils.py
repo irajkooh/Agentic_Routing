@@ -34,7 +34,9 @@ def export_solution(state, output_dir=None):
     log_path=directory/"execution.log"
     scenario_path=directory/"scenario.json"
     allocations=safe_state.get("solution",{}).get("allocations",[])
-    with csv_path.open("x",encoding="utf-8",newline="") as file:
+    # The UTF-8 BOM lets spreadsheet apps identify the encoding when opening
+    # the downloaded CSV directly, preserving the Unicode route arrow.
+    with csv_path.open("x",encoding="utf-8-sig",newline="") as file:
         writer=csv.DictWriter(file,fieldnames=ROUTE_COLUMNS)
         writer.writeheader()
         if safe_state.get("validation",{}).get("valid"):

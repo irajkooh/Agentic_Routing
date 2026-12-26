@@ -26,6 +26,6 @@ explicitly requests scenario conversion; and `system_chat.txt` grounds free-form
 `default_request.txt` is the fallback request for editable scenario files that omit one.
 Never put API keys or private data in prompt files. The user's request is passed separately as a
 user message at runtime. Editable JSON scenario presets are stored in the project-root `Scenarios/`
-folder. The Dashboard loads and creates presets. A converted draft can update settings and remove
+folder. The Optimize tab loads and creates presets. A converted draft can update settings and remove
 named directed legs, with warnings shown before application. Effective scenario settings and input
 rows are saved in that optimization's `Outputs/Runs/<run-id>/scenario.json` file.

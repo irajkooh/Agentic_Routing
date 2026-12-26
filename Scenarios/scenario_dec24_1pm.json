@@ -94,7 +94,7 @@
     }
   },
   "input_data": {
-    "source": "Saved from the Dashboard using the current editable inputs.",
+    "source": "Saved from the Optimize tab using the current editable inputs.",
     "flights": [
       {
         "origin": "ORD",

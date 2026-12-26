@@ -13,7 +13,10 @@
 | Disruption | Strict infeasibility plus explicit opt-in | One partial-service recovery |
 
 Report/failure are terminal helper nodes, not additional agents.
-Prediction models are linear regression for demand/cost and logistic regression for delay.
+Prediction models are linear regression for demand/cost and logistic regression for delay. When
+synthetic predictions are disabled, Demand and Risk use the input table values (with configured
+scenario scaling where applicable). With predictions enabled, Risk estimates each leg's delay
+probability from its base-risk value plus scenario weather and congestion.
 Optional MCP: `pip install -r requirements-mcp.txt`, then `python -m Agents.mcp_registry`.
 MCP tool runs the same validated synthetic workflow. Configure an MCP client to use stdio.
 

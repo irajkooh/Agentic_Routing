@@ -161,11 +161,11 @@ def load_scenario_preset(name):
 def save_dashboard_scenario(name,request,cost,time,risk,spare,max_stops,max_hours,connection,
                             closed,cap_factor,demand_factor,partial,predictions,weekend,
                             weather,congestion,fuel,time_limit,provider,demand,flights,conversion_ready=None):
-    """Save the current Dashboard settings and Inputs tables as a new preset."""
+    """Save the current Optimize tab settings and Inputs tables as a new preset."""
     try:
         from Frontend.settings import allowed_providers
         if provider not in allowed_providers():
-            raise ValueError("Choose an available provider in the Dashboard before saving this scenario.")
+            raise ValueError("Choose an available provider in the Optimize tab before saving this scenario.")
         scenario=Scenario(request=request,weights=(cost,time,risk),spare_capacity=spare/100,
             max_stops=int(max_stops),max_hours=max_hours,connection_hours=connection,
             closed_airport=closed,capacity_factor=cap_factor/100,demand_factor=demand_factor,

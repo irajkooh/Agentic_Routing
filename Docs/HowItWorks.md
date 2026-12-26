@@ -4,7 +4,8 @@
 
 This application demonstrates routing methods with invented airline data. It does not book,
 dispatch, or schedule real flights. The Workflow tab opens first and shows the compiled LangGraph
-workflow by default.
+workflow by default. The tab order is Workflow, Optimize, Inputs, Agents, Results, Chat, Runs,
+Simulation, and Settings; Chat comes directly after Results.
 
 ## Current release at a glance
 
@@ -28,7 +29,7 @@ workflow by default.
 | `LLMs/` and `Prompts/` | Optional provider calls and all repository-authored prompt text |
 | `Helpers/` | Data loading and generation, offline model training, export and deployment helpers |
 | `Data/` and `Trained-models/` | Synthetic inputs and checked, pre-trained model artifacts |
-| `Scenarios/` | Editable JSON presets to prepare before launch or create from the Dashboard |
+| `Scenarios/` | Editable JSON presets to prepare before launch or create from the Optimize tab |
 | `Outputs/Runs/` | Timestamped results, scenario snapshots, and each run's `plots/` bundle |
 | `Tests/` and `Docs/` | Automated checks and system guides |
 
@@ -92,13 +93,13 @@ the project is not an airline decision system.
 ## 5. Scenario presets and results
 
 Editable synthetic presets are JSON files in the project-root `Scenarios/` folder. Edit a preset
-before launching the app, or choose **Save current scenario as preset** on Dashboard to create one
+before launching the app, or choose **Save current scenario as preset** on the Optimize tab to create one
 from the current settings and input tables. Select a preset to load its settings and optimize
 with them. Alternatively, describe the situation in a planning note, choose Ollama or OpenAI in the
-Dashboard provider dropdown, and choose **Convert text to scenario JSON**. The review JSON can
+Optimize tab provider dropdown, and choose **Convert text to scenario JSON**. The review JSON can
 include removed directed flight legs and warnings about approximations. Apply it to update both
 settings and the flight table. Applying JSON leaves the selected provider unchanged. Input tables
-remain editable in Inputs. Dashboard includes a collapsed field guide, and `Scenarios/README.md`
+remain editable in Inputs. Optimize tab includes a collapsed field guide, and `Scenarios/README.md`
 explains each value, unit, range, and example in plain language. Users can also avoid editing raw
 numbers by describing the desired scenario in text and reviewing the converted JSON. The converter
 keeps prediction settings unless the note asks for predictions or a forecast, and ignores any

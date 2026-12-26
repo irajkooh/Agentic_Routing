@@ -70,7 +70,7 @@ def save_scenario_profile(name, scenario, flights, demand):
         "scenario": scenario.model_dump(mode="json"),
         "field_guide": baseline["field_guide"],
         "input_data": {
-            "source": "Saved from the Dashboard using the current editable inputs.",
+            "source": "Saved from the Optimize tab using the current editable inputs.",
             "flights": validated_flights,
             "demand": validated_demand,
         },

@@ -15,9 +15,9 @@ rebooking, dispatch, or airline operations.
 | Routing | NetworkX path enumeration, OR-Tools integer allocation, independent validator. |
 | Models | Three checked synthetic pre-trained models; inference does not train. |
 | LLM features | Optional note summary and scenario text-to-JSON conversion; Chat uses Chroma retrieval over `Data/` and `Docs/`, cites sources, and is constrained to retrieved knowledge. |
-| Scenarios | Editable JSON presets in root `Scenarios/`, loaded or created from Dashboard; effective settings and exact inputs are saved per run. |
+| Scenarios | Editable JSON presets in root `Scenarios/`, loaded or created from Optimize tab; effective settings and exact inputs are saved per run. |
 | Plots and outputs | Nine HTML and nine SVG plots, plus run-specific solution, report, and log artifacts. |
-| Tests | Check `Docs/VERIFICATION.md` for the latest full test result. |
+| Tests | 73 passing tests in the latest verified local run; check `Docs/VERIFICATION.md`. |
 | Deployment | CI and an opt-in Hugging Face upload workflow exist; production operation is not verified. |
 
 ## 1. Current code and gaps
@@ -105,7 +105,10 @@ Run folders are generated locally and ignored by Git. Hosted disk may be ephemer
 
 The GitHub Actions workflow `keep-space-awake.yml` pings the public Hugging Face Space every ten
 minutes to reduce free-tier inactivity sleeps. This is best-effort because scheduled GitHub Actions
-may be delayed, dropped, or disabled after prolonged repository inactivity.
+may be delayed, dropped, or disabled after prolonged repository inactivity. The source is uploaded
+to `irajkoohi/Agentic_Routing` and configured as Gradio, but the Hub currently reports the runtime
+paused with a CPU Basic quota error; pings cannot override the account quota. The `DEPLOY_HF` GitHub
+variable remains false until `HF_TOKEN` is configured as an Actions secret.
 
 - Choose a durable report store, access policy, retention period, deletion process, and user-scoped
   download authorization before using private inputs.

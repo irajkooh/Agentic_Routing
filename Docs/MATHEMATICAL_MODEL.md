@@ -12,6 +12,12 @@ connection allowances, r_p is sum of leg delay probabilities (expected delayed l
 probability of a delay). Minimize sum(x_p * round(100000 * (w_c*c_p/500 + w_t*h_p/12 + w_r*r_p/2))),
 where weights are normalized to sum to one. Report the actual unrounded metric totals separately.
 
+For a flight leg e, when synthetic predictions are enabled, the approved logistic-regression
+artifact estimates p_e = sigmoid(beta_0 + beta_1*base_risk_e + beta_2*weather +
+beta_3*congestion). When predictions are disabled, p_e is the `risk` value from the edited flight
+table. The model is fitted offline using synthetic delay rows; its release metadata is under
+`Trained-models/Risk/`.
+
 If strict demand equality is infeasible and partial recovery was explicitly authorized,
 use <= demand and maximize total served first, then minimize the integer weighted score at
 the best attained service level. Only claim global lexicographic optimality if both solver

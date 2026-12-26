@@ -41,22 +41,29 @@ and DEPLOY_HF=true. Push main; workflow tests first, then uploads tracked source
 Inspect the Space build logs and app; initially disable optional LLM services.
 The deployment does not delete stale remote files; use a new empty Space for first deployment.
 
-### Keep the free Space active
+### Keep the Space active
 
 `.github/workflows/keep-space-awake.yml` pings the public Space host every 10 minutes and can also
 be started manually from GitHub Actions. It resolves the current host from the Hugging Face Space
-API, so it follows a host change when the Space SDK changes. On free `cpu-basic` hardware, Hugging
-Face pauses a Space after 48 hours without activity; a visitor request wakes it. The scheduled ping
-reduces idle sleeps but is best-effort: GitHub may delay or drop scheduled runs during high load,
-and repository schedules can be disabled after prolonged repository inactivity. Keep Actions
-enabled and check the workflow run history if the Space sleeps.
+API, so it follows a host change when the Space SDK changes. Free `cpu-basic` Spaces can sleep after
+inactivity and a visitor request normally wakes them. The scheduled ping reduces idle sleeps but is
+best-effort: GitHub may delay or drop scheduled runs during high load, and repository schedules can
+be disabled after prolonged repository inactivity. A ping cannot bypass an account compute quota.
+
+As of December 26, 2026, the source is uploaded to `irajkoohi/Agentic_Routing` and its SDK is
+configured as Gradio, but Hugging Face reports the runtime as paused. Restart attempts return a
+CPU Basic quota error even after other running CPU Basic Spaces were paused. Resolve the account
+quota with Hugging Face before expecting this Space to serve the app. The GitHub `DEPLOY_HF` variable
+is currently false because `HF_TOKEN` is not configured as a GitHub Actions secret; manual uploads
+use `Helpers/deploy_hf.py` and a local token without committing it.
 
 For a local manual deployment after git commit, set HF_TOKEN and HF_USERNAME in the shell
 and run `python Helpers/deploy_hf.py`. The script requires the destination Space already exists.
 
 ## Optional LLM
 
-Local: enable ENABLE_OLLAMA=true in .env after installing and serving Ollama, restart the app, then select ollama from the provider dropdown beside the Dashboard scenario converter.
+Local: enable `ENABLE_OLLAMA=true` in `.env` after installing and serving Ollama, restart the app,
+then select `ollama` from the provider dropdown beside the scenario converter on the Optimize tab.
 Cloud: set ENABLE_OPENAI=true, OPENAI_API_KEY and OPENAI_MODEL using HF Space settings Secrets.
 Never commit API keys. Enabling a paid provider in a public Space can expose your billing to
 visitors; keep private or add authorization and rate limits before enabling.

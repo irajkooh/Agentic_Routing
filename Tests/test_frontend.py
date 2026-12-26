@@ -77,7 +77,8 @@ def test_gradio_controls():
     assert any((request["id"],"input") in d.get("targets",[]) and run["id"] in d.get("outputs",[])
                for d in cfg["dependencies"])
     tabs=[c["props"]["label"] for c in components if c["type"]=="tabitem"]
-    assert tabs[0]=="Workflow" and "Runs" in tabs
+    assert tabs[0:2]==["Workflow","Optimize"] and "Runs" in tabs
+    assert tabs.index("Chat")==tabs.index("Results")+1
     assert any(c["props"].get("label")=="Delete all saved runs" for c in components)
     assert any(c["props"].get("label")=="Runs to delete (select multiple)" for c in components)
     run_picker=next(c for c in components if c["props"].get("label")=="Saved optimization run")
@@ -132,7 +133,7 @@ def test_callback_and_exports():
     _,flights,demand=load_inputs()
     result=run_routing("Test",demand,flights,50,30,20,0,1,12,1,"None",100,1,False,False,False,.3,.3,1,15,"none",None,True)
     assert result[7]["valid"] and result[7]["served"]==800
-    assert Path(result[8]).read_text().startswith("Origin,Destination")
+    assert Path(result[8]).read_text(encoding="utf-8-sig").startswith("Origin,Destination")
     assert json.loads(Path(result[9]).read_text())["validation"]["valid"]
     assert Path(result[8]).parent == Path(result[9]).parent == Path(result[11]).parent
     assert Path(result[8]).parent.parent == ROOT/"Outputs"/"Runs"

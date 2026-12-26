@@ -3,23 +3,23 @@
 Each JSON file is one complete, editable scenario. It contains a `scenario` object with every
 setting, a `field_guide` with a meaning and allowed range for every setting, and an `input_data`
 object containing the flight and demand rows. The input rows start from `Data/Synthetic/*.csv`.
-Edit and save any preset in this folder before launching the app. Choose that preset in Dashboard
+Edit and save any preset in this folder before launching the app. Choose that preset in the Optimize tab
 to load its settings and its flight and demand rows into the Inputs tab. Edits made in the app are
 used for that optimization; to keep edits as a reusable preset, save them in the JSON file.
 
-You can also create a preset from the Dashboard: adjust the settings and Inputs tables, enter a
+You can also create a preset from the Optimize tab: adjust the settings and Inputs tables, enter a
 friendly scenario name, then choose **Save current scenario as preset**. The app converts the name
 to a lowercase filename with underscores, writes one complete JSON file here, and selects it.
 Existing files are never overwritten; choose another name to make another scenario.
 
-If you would rather describe a situation in words, open Dashboard, write the whole situation in the
+If you would rather describe a situation in words, open the Optimize tab, write the whole situation in the
 planning note, select Ollama or OpenAI in the nearby provider dropdown, choose **Convert text to
 scenario JSON**, review the proposed settings, removed flight legs, and warnings, then choose
 **Apply JSON to controls**. The app can map city names to airport codes and remove specified
 directed flight legs from the Inputs table. It warns when weather is applied network-wide or a
 time-window airport closure must be approximated as a full-scenario closure. This conversion
 requires a configured LLM provider. Applying JSON keeps the current provider selection. The field guide is also available
-in the Dashboard.
+in the Optimize tab.
 
 **Optimize routing** starts disabled. Every optimization requires converting the planning note,
 reviewing the JSON, and applying it. Selecting a preset loads its planning note and data but does
@@ -31,7 +31,7 @@ controls and input tables as a preset is always available.
 The preset file has a short description, a `scenario` object, a `field_guide` object, and an
 `input_data` object. Edit values inside `scenario` and rows inside `input_data`;
 keep the JSON punctuation, quotes, commas, and `true`/`false` values intact. Ranges below match the
-Dashboard controls.
+the Optimize tab controls.
 
 | Field | Meaning | Example or allowed values |
 |---|---|---|
@@ -50,7 +50,7 @@ Dashboard controls.
 | `weather` | Synthetic weather severity used in risk prediction. | `0` is none, `1` is strongest; range 0-1. |
 | `congestion` | Synthetic congestion level used in risk prediction. | `0` is none, `1` is strongest; range 0-1. |
 | `fuel_index` | Relative synthetic fuel-price input for predicted flight cost. | `1.0` is the reference level; `1.1` is 10% higher; range 0.8-1.3. |
-| `llm_provider` | Provider saved alongside the scenario settings. The active provider is controlled by the Dashboard dropdown beside the text converter. | `none`, `ollama` or `openai`; the provider must be enabled on the server to use it. |
+| `llm_provider` | Provider saved alongside the scenario settings. The active provider is controlled by the Optimize tab dropdown beside the text converter. | `none`, `ollama` or `openai`; the provider must be enabled on the server to use it. |
 | `time_limit` | Maximum solver time for one optimization stage. | Seconds, from 1 to 60. A time limit may return a feasible result without proving it optimal. |
 
 Each JSON file includes this field guide under `field_guide`, so the meanings and ranges are visible
@@ -60,7 +60,7 @@ than 0 to 100, and risk is 0 to 1. Demand rows have `origin`, `destination`, and
 passenger count is an integer from 0 to 100000. Airport codes must exist in
 `Data/Synthetic/airports.csv`; each table must have unique origin/destination pairs and at least
 one row. `scenario.llm_provider` records the provider used when the preset was saved. The active
-provider is selected separately from the dropdown beside the Dashboard's text-conversion controls.
+provider is selected separately from the dropdown beside the Optimize tab's text-conversion controls.
 
 The selected `Scenario` is shared across the LangGraph workflow. Network applies closures,
 capacity and reserve settings; Demand, Risk and Cost use the prediction flag and scenario
