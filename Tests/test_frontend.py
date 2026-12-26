@@ -127,10 +127,10 @@ def test_dashboard_preset_can_be_saved_before_scenario_apply(monkeypatch):
     from Frontend import callbacks
     _,flights,demand=load_inputs()
     saved={}
-    timestamped_name="scenario_1_20261226T114500_UTC-0600"
+    timestamped_name="scenario_1 20261226 11:45:00-UTC offset -06:00 7b5a19ce"
     monkeypatch.setattr(callbacks,"save_scenario_profile",
         lambda name,scenario,flight_rows,demand_rows: saved.update(name=name) or timestamped_name)
-    monkeypatch.setattr(callbacks,"list_scenario_profiles",lambda:["baseline_20261224T112400_UTC-0600",timestamped_name])
+    monkeypatch.setattr(callbacks,"list_scenario_profiles",lambda:["baseline 20261224 11:24:26-UTC offset -06:00 1a2b3c4d",timestamped_name])
     result=callbacks.save_dashboard_scenario(
         "scenario_1","Weather note",50,30,20,0,1,12,1,"None",100,1,False,False,
         False,.2,.2,1,15,"none",demand,flights,False,
@@ -144,10 +144,10 @@ def test_dashboard_preset_validation_is_inline_and_provider_optional(monkeypatch
     from Frontend import callbacks
     _,flights,demand=load_inputs()
     called=[]
-    timestamped_name="scenario_2_20261226T114501_UTC-0600"
+    timestamped_name="scenario_2 20261226 11:45:01-UTC offset -06:00 8c4f21b6"
     monkeypatch.setattr(callbacks,"save_scenario_profile",
         lambda *args: called.append(args) or timestamped_name)
-    monkeypatch.setattr(callbacks,"list_scenario_profiles",lambda:["baseline_20261224T112400_UTC-0600",timestamped_name])
+    monkeypatch.setattr(callbacks,"list_scenario_profiles",lambda:["baseline 20261224 11:24:26-UTC offset -06:00 1a2b3c4d",timestamped_name])
     blank=callbacks.save_dashboard_scenario(
         "   ","Weather note",50,30,20,0,1,12,1,"None",100,1,False,False,
         False,.2,.2,1,15,"none",demand,flights,False,

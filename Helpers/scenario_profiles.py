@@ -8,9 +8,14 @@ from Backend.schemas import Scenario, parse_records
 from Helpers.config import ROOT
 from Helpers.data_loader import load_inputs
 from Prompts import load_prompt
+from Helpers.run_ids import create_scenario_id
 
 SCENARIO_DIR = ROOT / "Scenarios"
-_PROFILE_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$", re.IGNORECASE)
+_PROFILE_LABEL = re.compile(r"^[a-z0-9][a-z0-9_-]*$", re.IGNORECASE)
+_PROFILE_NAME = re.compile(
+    r"^[a-z0-9][a-z0-9_-]* \d{8} \d{2}:\d{2}:\d{2}-UTC offset [+-]\d{2}:\d{2} [a-f0-9]{8}$",
+    re.IGNORECASE,
+)
 
 
 def list_scenario_profiles():
@@ -67,7 +72,7 @@ def save_scenario_profile(name, scenario, flights, demand):
     if display_name.lower().endswith(".json"):
         display_name = display_name[:-5].strip()
     base_name = re.sub(r"[^a-z0-9_-]+", "_", display_name.lower()).strip("_-")
-    if not base_name or not _PROFILE_NAME.fullmatch(base_name):
+    if not base_name or not _PROFILE_LABEL.fullmatch(base_name):
         raise ValueError("Enter a scenario name in the New scenario name field. Use at least one letter or number.")
     scenario = Scenario.model_validate(scenario)
     airports, _, _ = load_inputs()
@@ -79,14 +84,11 @@ def save_scenario_profile(name, scenario, flights, demand):
     default_profile = load_scenario_profile(default_scenario_profile_name())
     created_local = datetime.now().astimezone()
     created_utc = created_local.astimezone(timezone.utc)
-    suffix = created_local.strftime("%Y%m%dT%H%M%S_UTC%z")
-    name = f"{base_name}_{suffix}"
+    name = create_scenario_id(base_name, now=created_local)
     path = SCENARIO_DIR / f"{name}.json"
-    sequence = 2
     while path.exists():
-        name = f"{base_name}_{suffix}_{sequence}"
+        name = create_scenario_id(base_name, now=created_local)
         path = SCENARIO_DIR / f"{name}.json"
-        sequence += 1
     data = {
         "name": display_name,
         "description": f"User-created scenario: {display_name}.",

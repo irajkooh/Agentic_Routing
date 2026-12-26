@@ -71,7 +71,7 @@ def create_ui():
                 scenario_save_status=gr.Markdown(
                     "Save the current settings and Inputs tables at any time. Optimization still requires "
                     "converting the planning note, reviewing the JSON, and clicking **Apply JSON to controls**. "
-                    "Enter a readable name, such as `Winter storm in Atlanta`. Saved filenames append the local date/time and UTC offset."
+                    "Enter a readable name, such as `Winter storm in Atlanta`. The filename starts with that name, then the run-style date/time and UTC offset plus a short suffix."
                 )
                 request=gr.Textbox(label="Routing request / planning note",value=baseline.request,lines=2,max_lines=5)
                 provider=gr.Dropdown(allowed_providers(),value=default_provider(),

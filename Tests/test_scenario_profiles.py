@@ -18,7 +18,10 @@ from Helpers.scenario_profiles import (
 def test_all_editable_scenarios_validate_and_exercise_agent_modes():
     assert SCENARIO_DIR == Path(__file__).resolve().parents[1] / "Scenarios"
     names = list_scenario_profiles()
-    assert all(re.fullmatch(r"[a-z0-9][a-z0-9_-]*_\d{8}T\d{6}_UTC[+-]\d{4}", name) for name in names)
+    assert all(re.fullmatch(
+        r"[a-z0-9][a-z0-9_-]* \d{8} \d{2}:\d{2}:\d{2}-UTC offset [+-]\d{2}:\d{2} [a-f0-9]{8}",
+        name,
+    ) for name in names)
     profiles = {name: load_scenario_profile(name) for name in names}
     by_display_name = {profile["display_name"]: profile for profile in profiles.values()}
     assert all(isinstance(profile["scenario"], Scenario) for profile in profiles.values())
@@ -72,7 +75,10 @@ def test_dashboard_created_profile_saves_full_settings_and_inputs(tmp_path, monk
         baseline["input_data"]["flights"], baseline["input_data"]["demand"],
     )
     result = json.loads((tmp_path / f"{saved}.json").read_text(encoding="utf-8"))
-    assert re.fullmatch(r"my_custom_case_\d{8}T\d{6}_UTC[+-]\d{4}", saved)
+    assert re.fullmatch(
+        r"my_custom_case \d{8} \d{2}:\d{2}:\d{2}-UTC offset [+-]\d{2}:\d{2} [a-f0-9]{8}",
+        saved,
+    )
     assert result["name"] == "My Custom Case"
     assert result["created_at_utc"].endswith("+00:00")
     assert set(result["scenario"]) == set(Scenario.model_fields)
