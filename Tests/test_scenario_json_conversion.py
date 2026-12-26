@@ -225,16 +225,14 @@ def test_edited_scenario_json_applies_validated_values_to_controls():
     assert controls[13] is True
     assert controls[17] == 22
     assert "Ready to optimize" in controls[24]
-    assert "Prediction mode: ON" in controls[25]
-    assert "Prediction decision: ON" in controls[26]
+    assert controls[25]=="" and controls[26]==""
 
 
 def test_apply_automatically_disables_predictions_for_neutral_model_inputs():
     scenario=Scenario(request="Use table values",use_predictions=True)
     controls=apply_scenario_json(scenario.model_dump_json(),conversion_ready=True)
     assert controls[12] is False
-    assert "Prediction mode: OFF" in controls[25]
-    assert "Prediction decision: OFF" in controls[26]
+    assert controls[25]=="" and controls[26]==""
 
 
 def test_scenario_draft_applies_flight_removals_and_surfaces_warnings():

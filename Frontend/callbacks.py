@@ -36,6 +36,14 @@ def automatic_prediction_mode(weekend, weather, congestion, fuel):
     return gr.update(value=details["enabled"]), message, notice
 
 
+def automatic_prediction_toggle(weekend, weather, congestion, fuel):
+    """Keep the prediction checkbox in sync without presenting a run decision."""
+    details = prediction_mode_details(
+        weekend=weekend, weather=weather, congestion=congestion, fuel_index=fuel
+    )
+    return gr.update(value=details["enabled"])
+
+
 def begin_optimization(weekend, weather, congestion, fuel):
     """Show the prediction choice and lock Optimize before the solver starts."""
     return (*automatic_prediction_mode(weekend, weather, congestion, fuel),
@@ -217,8 +225,8 @@ def apply_scenario_json(json_text,demand_data=None,flight_data=None,conversion_r
             *scenario_to_control_values(scenario)[:-1],demand,flights,"\n\n".join(status),
             gr.update(interactive=True),gr.update(interactive=True),True,
             "✅ **Ready to optimize.** The reviewed scenario has been applied.",
-            automatic_prediction_mode(scenario.weekend,scenario.weather,scenario.congestion,scenario.fuel_index)[1],
-            automatic_prediction_mode(scenario.weekend,scenario.weather,scenario.congestion,scenario.fuel_index)[2],
+            "",
+            "",
             gr.update(interactive=True),
         )
     except (ValueError,ValidationError,TypeError,json.JSONDecodeError) as exc:
@@ -240,14 +248,8 @@ def load_scenario_preset(name):
             "Preset loaded. Convert its planning note, review the JSON, and apply it before optimizing.",
             gr.update(interactive=False),gr.update(interactive=True),False,
             "🔒 **Not ready:** convert this preset's planning note, review the JSON, then apply it.",
-            automatic_prediction_mode(
-                profile["scenario"].weekend,profile["scenario"].weather,
-                profile["scenario"].congestion,profile["scenario"].fuel_index,
-            )[1],
-            automatic_prediction_mode(
-                profile["scenario"].weekend,profile["scenario"].weather,
-                profile["scenario"].congestion,profile["scenario"].fuel_index,
-            )[2],
+            "",
+            "",
             gr.update(interactive=False),
             "",
             "Preset selected. Convert its planning note to create a fresh JSON draft.",
@@ -317,7 +319,7 @@ def load_run_workspace(run_id,selected_profile=None):
         "🔒 **Not ready:** convert the planning note, review the JSON, then apply it.",
         "No saved run snapshot is applied.",
         gr.update(interactive=False),gr.update(interactive=True),gr.update(interactive=False),
-        gr.update(),"Click **Optimize routing** to see the prediction decision before optimization starts.",
+        "", "",
             "No saved run selected.",pd.DataFrame(columns=ROUTE_COLUMNS),{},{},"",[],
             gr.update(choices=[],value=None),None,
             settings_context,

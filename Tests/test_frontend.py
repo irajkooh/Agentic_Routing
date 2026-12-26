@@ -1,5 +1,5 @@
 from Frontend.gradio_ui import create_ui
-from Frontend.callbacks import run_routing, require_scenario_apply, partial_service_guidance, automatic_prediction_mode, begin_optimization
+from Frontend.callbacks import run_routing, require_scenario_apply, partial_service_guidance, automatic_prediction_mode, automatic_prediction_toggle, begin_optimization
 from Frontend.workflow_view import diagram_markup
 from Helpers.data_loader import load_inputs
 from Helpers.mermaid_utils import mermaid_source
@@ -38,6 +38,7 @@ def test_gradio_controls():
     scenario_view=next(c for c in components if c["props"].get("elem_id")=="run-scenario-view")
     log_view=next(c for c in components if c["props"].get("elem_id")=="run-log-view")
     provider=next(c for c in components if c["props"].get("label","").startswith("LLM provider"))
+    prediction_feedback=next(c for c in components if c["props"].get("elem_id")=="prediction-feedback")
     save_scenario=next(c for c in components if c["props"].get("elem_id")=="save-scenario-button")
     apply_scenario=next(c for c in components if c["props"].get("value")=="Apply JSON to controls")
     stop_conversion=next(c for c in components if c["props"].get("elem_id")=="stop-scenario-conversion")
@@ -66,6 +67,7 @@ def test_gradio_controls():
     assert "Save the current settings and Inputs tables at any time" in save_help["props"]["value"]
     assert save_scenario["props"]["interactive"] is True
     assert apply_scenario["props"]["interactive"] is False
+    assert prediction_feedback["props"].get("value") in (None, "")
     assert "date/time and UTC offset" in save_help["props"]["value"]
     assert any(d.get("inputs")==[toggle["id"]] and d.get("outputs")==[panel["id"]] for d in cfg["dependencies"])
     preset_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[profile["id"]])
@@ -117,11 +119,18 @@ def test_gradio_controls():
     assert any(c["props"].get("label")=="Runs to delete (select multiple)" for c in components)
     run_picker=next(c for c in components if c["props"].get("label")=="Saved optimization run")
     delete_picker=next(c for c in components if c["props"].get("label")=="Runs to delete (select multiple)")
-    prediction_feedback=next(c for c in components if str(c["props"].get("value","")).startswith(
-        "Click **Optimize routing** to see the prediction decision"))
     prediction_step=next(d for d in cfg["dependencies"] if (run["id"],"click") in d.get("targets",[]))
     optimize_step=next(d for d in cfg["dependencies"] if d.get("trigger_after")==prediction_step["id"])
     assert prediction_feedback["id"] in prediction_step.get("outputs",[])
+    scenario_input_ids={c["id"] for c in components if c["props"].get("label") in {
+        "Weekend demand forecast", "Weather severity", "Congestion", "Fuel price index"}}
+    prediction_toggle_id=next(c["id"] for c in components
+                              if c["props"].get("label")=="Use synthetic demand, risk and cost predictions (automatic)")
+    change_events=[event for event in cfg["dependencies"]
+                   if any(target[0] in scenario_input_ids and target[1]=="change"
+                          for target in event.get("targets",[]))]
+    assert len(change_events)==4
+    assert all(event.get("outputs")==[prediction_toggle_id] for event in change_events)
     assert run["id"] in prediction_step.get("outputs",[])
     assert "button.disabled = true" in prediction_step.get("js","")
     assert optimize_step.get("api_name") is False
@@ -180,6 +189,10 @@ def test_prediction_status_explains_which_scenario_setting_enabled_models():
     _,message,notice=automatic_prediction_mode(False,.8,.3,1.0)
     assert "weather severity is 0.8 (default 0.3)" in message
     assert "Prediction decision: ON" in notice
+
+
+def test_prediction_input_changes_only_update_the_automatic_checkbox():
+    assert automatic_prediction_toggle(False,.8,.3,1.0)["value"] is True
 
 
 def test_scenario_conversion_failure_is_shown_inline_and_keeps_optimize_disabled(monkeypatch):
@@ -331,6 +344,14 @@ def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkey
     assert values[55]==report
     assert values[56]["scenario"]["request"]=="Run specific scenario"
     assert values[61].startswith("### Active run settings")
+    assert "Prediction decision: ON" in values[52]
+
+
+def test_empty_workspace_has_no_prediction_decision():
+    from Frontend import callbacks
+    values=callbacks.load_run_workspace(None)
+    assert len(values)==62
+    assert values[51]=="" and values[52]==""
 
 def test_callback_and_exports(tmp_path,monkeypatch):
     from Frontend import callbacks

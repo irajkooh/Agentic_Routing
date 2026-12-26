@@ -39,6 +39,8 @@ The app turns the prediction pipeline on when the applied scenario selects a wee
 or congestion to something other than `0.3`, or sets `fuel_index` to something other than `1.0`.
 At neutral settings it uses editable demand, flight-cost, and flight-risk table values directly.
 Demand factor applies in either mode. A short explanation appears immediately after the user clicks
-**Optimize routing**, before solving starts. The Runs tab records whether model estimates were used
-and the scenario conditions that selected them. Changing this runtime mode does not train or alter
-the approved model artifacts described above.
+**Optimize routing**, before solving starts, and when a saved run is selected. Startup, preset
+selection, and scenario edits do not display a run decision because there is no active run to
+describe; the automatic checkbox continues to track scenario edits. The Runs tab records whether
+model estimates were used and the scenario conditions that selected them. Changing this runtime mode
+does not train or alter the approved model artifacts described above.

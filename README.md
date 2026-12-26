@@ -69,8 +69,9 @@ It is not a booking, dispatch, air traffic control, or aircraft rotation system.
 Prediction mode is selected from the applied scenario. It turns on when `weekend` is true,
 `weather` or `congestion` differs from `0.3`, or `fuel_index` differs from `1.0`. Otherwise, the
 optimizer uses the editable table values directly. `demand_factor` applies in both modes. The
-prediction message appears immediately below **Optimize routing** when clicked, before the solver
-starts, and says why the mode is on or off. Each scenario JSON exposes the effective
+prediction decision and its reason appear when **Optimize routing** is clicked, before the solver
+starts, and when a saved run is selected. Startup, preset selection, and scenario edits do not show a
+run decision. The automatic prediction checkbox still tracks edits to the scenario inputs. Each scenario JSON exposes the effective
 `scenario.use_predictions` value and explains it in `field_guide`; each saved run summarizes
 whether predictions were used, which data source supplied demand/cost/risk, and why.
 
@@ -135,12 +136,11 @@ The recommended real-airline production changes are not implemented.
 ### Deployment
 See [Docs/DEPLOYMENT.pdf](Docs/DEPLOYMENT.pdf) for GitHub and Hugging Face Spaces.
 Tracked source and approved model artifacts are deployed: never upload .venv, .env or generated plots.
-The source revision is on GitHub and has been uploaded to the Hugging Face Space. Its Gradio
-runtime remains paused while Hugging Face resolves the account's CPU Basic quota. Automatic GitHub
-uploads remain off until the `HF_TOKEN` Actions secret is configured; the manual upload helper is
-`Helpers/deploy_hf.py`.
-The scheduled `Keep Hugging Face Space Awake` workflow pings the configured Space every 10 minutes;
-see the deployment guide for its best-effort limits.
+GitHub Actions is configured to test pushes to `main`, then upload tracked source to the Hugging Face
+Space using the `HF_TOKEN` Actions secret and `HF_USERNAME`/`DEPLOY_HF` repository variables. A
+successful upload also requests a Space restart; Hugging Face may leave the runtime paused if the
+account has reached its CPU Basic quota. The scheduled `Keep Hugging Face Space Awake` workflow
+pings the configured Space every 10 minutes; see the deployment guide for its best-effort limits.
 
 ### Project layout
 

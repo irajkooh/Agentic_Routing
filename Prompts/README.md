@@ -32,6 +32,9 @@ rows are saved in that optimization's `Optimized_Runs/<run-id>/scenario.json` fi
 
 The prediction mode is selected deterministically from the applied scenario, not by an LLM: it is
 enabled for weekend scenarios or when weather/congestion differs from `0.3` or fuel index differs
-from `1.0`. The Optimize tab shows the mode and reason immediately when optimization is clicked.
-Saved run summaries and logs record whether the synthetic model estimates or editable table values
-were used for demand, cost, and risk.
+from `1.0`. The Optimize tab shows the mode and reason immediately when optimization is clicked,
+before solving. The same run-specific decision appears when a saved run is selected. Startup, preset
+selection, and scenario edits do not show a prediction decision because no optimization run is
+active. The automatic prediction checkbox still tracks scenario input edits. Saved run summaries and
+logs record whether synthetic model estimates or editable table values were used for demand, cost,
+and risk.

@@ -7,6 +7,7 @@ from Frontend.callbacks import (
     apply_scenario_json,
     begin_optimization,
     automatic_prediction_mode,
+    automatic_prediction_toggle,
     convert_request_to_scenario_json,
     invalidate_scenario_conversion,
     load_scenario_preset,
@@ -60,7 +61,7 @@ def create_ui():
                           elem_id="optimize-routing")
             reset=gr.Button("Reset input tables",scale=1)
         run_readiness=gr.Markdown("🔒 **Not ready:** convert the planning note, review the JSON, then apply it.")
-        prediction_feedback=gr.Markdown("Click **Optimize routing** to see the prediction decision before optimization starts.")
+        prediction_feedback=gr.Markdown(elem_id="prediction-feedback")
         workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
         report=gr.Markdown("Set objectives and run the optimizer. All flight records are synthetic.")
         conversion_ready=gr.State(False)
@@ -261,12 +262,9 @@ def create_ui():
         apply_scenario.click(apply_scenario_json,inputs=[scenario_json,demand_input,flight_input,conversion_ready],
             outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,conversion_ready,run_readiness,prediction_mode_status,prediction_feedback,apply_scenario],queue=False)
         for prediction_input in (weekend,weather,congestion,fuel):
-            prediction_input.change(automatic_prediction_mode,
+            prediction_input.change(automatic_prediction_toggle,
                 inputs=[weekend,weather,congestion,fuel],
-                outputs=[predictions,prediction_mode_status,prediction_feedback],queue=False)
-        demo.load(automatic_prediction_mode,
-            inputs=[weekend,weather,congestion,fuel],
-            outputs=[predictions,prediction_mode_status,prediction_feedback],queue=False)
+                outputs=[predictions],queue=False)
         request.input(invalidate_scenario_conversion,
             outputs=[run,save_scenario,scenario_apply_status,run_readiness,apply_scenario,conversion_ready,
                      scenario_json,conversion_status],queue=False,cancels=[conversion_event])

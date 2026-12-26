@@ -65,8 +65,10 @@ the Optimize tab controls.
 Cost, and Risk agents use synthetic model estimates; `false` means they use the editable table
 values. On preset load and JSON application the app derives this field from the four model inputs
 above. Immediately after **Optimize routing** is clicked, the app shows the decision and its reason
-before the solver starts. The Runs tab shows the same decision, reason, and data source for each
-saved optimization; `scenario.json` and `execution.log` retain the run's prediction mode.
+before the solver starts. Selecting a saved run shows that run's prediction decision and data source.
+Startup, preset selection, and editing scenario inputs do not show a prediction decision because
+there is no active run to describe; the automatic prediction checkbox still tracks input edits.
+`scenario.json` and `execution.log` retain the prediction mode for each saved run.
 
 Each JSON file includes this field guide under `field_guide`, so the meanings and ranges are visible
 beside the values while editing. Flight rows have `origin`, `destination`, `capacity`, `cost`,
