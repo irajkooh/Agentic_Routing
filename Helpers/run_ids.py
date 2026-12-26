@@ -9,7 +9,12 @@ def create_run_id(label="optimization", *, now=None, suffix=None):
     The offset is shown as the magnitude requested by the UI naming format;
     the saved report separately retains an unambiguous UTC creation timestamp.
     """
-    local = (now or datetime.now().astimezone()).astimezone()
+    if now is None:
+        local = datetime.now().astimezone()
+    elif now.tzinfo is None:
+        local = now.astimezone()
+    else:
+        local = now
     offset = local.strftime("%z")
     offset_text = f"{offset[1:3]}:{offset[3:5]}" if len(offset) == 5 else "00:00"
     safe_label = "".join(char if char.isalnum() or char in "-_" else "-" for char in str(label))
