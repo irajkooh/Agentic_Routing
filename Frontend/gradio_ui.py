@@ -64,8 +64,10 @@ def create_ui():
         conversion_ready=gr.State(False)
         with gr.Tabs(elem_id="main-tabs"):
             with gr.Tab("Workflow"):
+                workflow_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
                 create_workflow_view()
             with gr.Tab("Optimize"):
+                optimize_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
                 metrics=gr.Markdown("### 8 airports · 800 baseline passengers · 12 flight connections")
                 profile=gr.Dropdown(profile_names,value=default_profile_name,label="Synthetic scenario preset (edit JSON in Scenarios/ before launching)",elem_id="scenario-profile")
                 with gr.Row():
@@ -105,6 +107,7 @@ def create_ui():
                     """)
                 graph=gr.Plot(value=network_plot(airports,flights.to_dict("records")),label="Routing network")
             with gr.Tab("Results"):
+                results_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
                 routes=gr.Dataframe(headers=ROUTE_COLUMNS,interactive=False)
                 caps=gr.Plot(label="Flight capacity utilization")
                 validation=gr.JSON(label="Independent validation and metrics")
@@ -115,6 +118,7 @@ def create_ui():
                     log_export=gr.File(label="Execution log (TXT)",interactive=False)
                     scenario_export=gr.File(label="Scenario used (JSON)",interactive=False)
             with gr.Tab("Chat"):
+                chat_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected. Chat answers use the project knowledge base.")
                 gr.Markdown("Ask about the Agentic_Routing pilot. Answers use the current files in `Data/` and `Docs/`, cite their sources, and say when the knowledge base does not contain the answer. Select a configured provider in Settings.")
                 chatbot=gr.Chatbot(type="messages",height=420,
                     value=[{"role":"assistant","content":"Hi! Ask me about the agents, scenarios, optimization, predictions, or saved results."}],
@@ -132,6 +136,7 @@ def create_ui():
                         for index,faq in enumerate(FAQS[5:],start=6):
                             faq_buttons.append(gr.Button(faq["question"],elem_id=f"system-faq-{index}"))
             with gr.Tab("Inputs"):
+                inputs_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
                 gr.Markdown("### Passenger demand")
                 demand_input=gr.Dataframe(value=demand,datatype=["str","str","number"],interactive=True,
                        row_count=(len(demand),"dynamic"),col_count=(3,"fixed"),type="pandas")
@@ -148,10 +153,12 @@ def create_ui():
                     max_hours=gr.Slider(1,24,value=baseline.max_hours,step=.5,label="Maximum journey hours")
                     connection=gr.Slider(0,4,value=baseline.connection_hours,step=.25,label="Connection allowance (h)")
             with gr.Tab("Agents"):
+                agents_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
                 gr.Markdown("### Supervisor · Network · Demand · Risk · Cost · Routing · Optimization · Validation · Disruption")
                 plan=gr.Textbox(label="Supervisor interpretation",interactive=False,lines=3)
                 log=gr.Textbox(label="Execution log",interactive=False,lines=12)
             with gr.Tab("Runs"):
+                runs_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
                 gr.Markdown("Browse timestamped optimization folders and inspect the reports, inputs, logs, and plots saved directly under `Optimized_Runs/`.")
                 with gr.Row():
                     run_select=gr.Dropdown(choices=run_choices,value=selected_run,label="Saved optimization run",scale=4)
@@ -188,6 +195,7 @@ def create_ui():
                             run_plot_select=gr.Dropdown(choices=initial_run[6]["choices"],value=initial_run[6]["value"],label="Select plot",scale=4)
                             run_plot_file=gr.File(value=initial_run[7],label="Open or download selected plot",interactive=False,scale=2)
             with gr.Tab("Simulation"):
+                simulation_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
                 gr.Markdown("### Disruption scenario\nThese controls update the network before the next optimization.")
                 closed=gr.Dropdown(["None"]+airports.airport.tolist(),value=baseline.closed_airport,label="Airport closure")
                 cap_factor=gr.Slider(0,100,value=baseline.capacity_factor*100,step=5,label="Remaining capacity (%)")
@@ -220,7 +228,10 @@ def create_ui():
                  run_select,delete_selection]
         profile_controls=[request,cost,time,risk,spare,max_stops,max_hours,connection,closed,cap_factor,
                           demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit]
-        workspace_outputs=[workspace_context,report,metrics,plan,log,routes,graph,caps,validation,
+        workspace_outputs=[workspace_context,workflow_workspace_context,optimize_workspace_context,
+                           results_workspace_context,chat_workspace_context,
+                           inputs_workspace_context,agents_workspace_context,runs_workspace_context,
+                           simulation_workspace_context,report,metrics,plan,log,routes,graph,caps,validation,
                            csv_export,json_export,plots_export,log_export,scenario_export,profile,
                            *profile_controls,demand_input,flight_input,scenario_json,conversion_ready,
                            conversion_status,run_readiness,scenario_apply_status,run,save_scenario,
@@ -234,14 +245,16 @@ def create_ui():
         profile.select(load_scenario_preset,inputs=profile,
                        outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,
                                 conversion_ready,run_readiness,prediction_mode_status,prediction_feedback,apply_scenario,
-                                scenario_json,conversion_status,run_select],queue=False,cancels=[conversion_event])
+                                scenario_json,conversion_status,run_select],queue=False,cancels=[conversion_event]).then(
+            load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
         save_scenario.click(save_dashboard_scenario,
             inputs=[new_scenario_name,request,cost,time,risk,spare,max_stops,max_hours,connection,
                     closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,
                     fuel,time_limit,provider,demand_input,flight_input,conversion_ready],
             outputs=[profile,scenario_save_status,run,save_scenario,new_scenario_name,scenario_json,
                      conversion_ready,conversion_status,scenario_apply_status,run_readiness,apply_scenario,run_select],
-            queue=False,cancels=[conversion_event])
+            queue=False,cancels=[conversion_event]).then(
+            load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
         stop_conversion.click(stop_scenario_conversion,
             outputs=[scenario_json,conversion_ready,conversion_status,run,run_readiness,apply_scenario],
             cancels=[conversion_event],queue=False)
@@ -260,7 +273,7 @@ def create_ui():
         scenario_json.change(require_scenario_apply,inputs=conversion_ready,
             outputs=[run,save_scenario,scenario_apply_status,run_readiness,apply_scenario],
             queue=False,cancels=[conversion_event])
-        run_select.change(load_run_workspace,inputs=run_select,outputs=workspace_outputs,queue=False)
+        run_select.change(load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
         plot_root_js=json.dumps(str(OPTIMIZED_RUNS_ROOT.resolve()))
         open_plot_js=f"""(runId, plotName) => {{
             const plotRoot = {plot_root_js};
@@ -301,6 +314,7 @@ def create_ui():
         run.click(automatic_prediction_mode,
             inputs=[weekend,weather,congestion,fuel],
             outputs=[predictions,prediction_mode_status,prediction_feedback],queue=False
-        ).then(run_routing,inputs=inputs,outputs=outputs,concurrency_limit=2,api_name="optimize")
+        ).then(run_routing,inputs=inputs,outputs=outputs,concurrency_limit=2,api_name="optimize").then(
+            load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
         reset.click(lambda:(demand.copy(),flights.copy()),outputs=[demand_input,flight_input],queue=False)
     return demo

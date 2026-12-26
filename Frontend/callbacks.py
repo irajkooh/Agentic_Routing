@@ -288,11 +288,20 @@ def save_dashboard_scenario(name,request,cost,time,risk,spare,max_stops,max_hour
         )
 
 
-def load_run_workspace(run_id):
+def load_run_workspace(run_id,selected_profile=None):
     """Load one saved run consistently into every tab that displays its data."""
     if not run_id:
+        if selected_profile:
+            context=(f"### Active scenario preset: `{selected_profile}`\n"
+                     "No unchanged saved run is linked to this preset. Results and agent panels are clear until you optimize it.")
+            settings_context=(f"### Active scenario preset\n`{selected_profile}` · no saved run is active. "
+                              "Model release information below is the deployed inventory.")
+        else:
+            context=("### Active workspace: baseline preset\nNo saved run is selected. "
+                     "Optimize the current scenario to create a run-specific workspace.")
+            settings_context="No saved run is active. Model artifacts are ready for the next optimization."
         return (
-            "### Scenario workspace\nNo saved run is linked to the selected preset yet. Optimize it to create a run.",
+            context,context,context,context,context,context,context,context,context,
             "### No saved run selected", "Select a saved run to view its results.", "", "",
         pd.DataFrame(columns=ROUTE_COLUMNS),gr.update(),gr.update(),{},
         None,None,None,None,None,
@@ -305,7 +314,7 @@ def load_run_workspace(run_id):
         gr.update(),"Click **Optimize routing** to see the prediction decision before optimization starts.",
             "No saved run selected.",pd.DataFrame(columns=ROUTE_COLUMNS),"{}","{}","",[],
             gr.update(choices=[],value=None),None,
-            "No run selected. Model artifacts are ready for the next optimization.",
+            settings_context,
         )
 
     details=load_run_details(run_id)
@@ -341,7 +350,7 @@ def load_run_workspace(run_id):
         profile_name=None
     # The ordering matches `workspace_outputs` in Frontend.gradio_ui.
     return (
-        context,
+        context,context,context,context,context,context,context,context,context,
         report_data.get("final_report",""),
         (f"### {validation.get('served',0):,} / {validation.get('demand',0):,} served  ·  "
          f"${validation.get('total_cost',0):,.0f} total cost  ·  "

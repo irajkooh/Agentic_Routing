@@ -119,9 +119,11 @@ def test_gradio_controls():
     assert prediction_feedback["id"] in prediction_step.get("outputs",[])
     assert optimize_step.get("api_name")=="optimize" and run_picker["id"] in optimize_step.get("outputs",[])
     assert delete_picker["id"] in optimize_step.get("outputs",[])
-    workspace_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[run_picker["id"]])
-    assert workspace_event.get("api_name")=="load_run_workspace" and len(workspace_event["outputs"])==54
-    for component_id in (workspace_context["id"],settings_context["id"],report_view["id"],
+    workspace_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[run_picker["id"],profile["id"]])
+    assert workspace_event.get("api_name")=="load_run_workspace" and len(workspace_event["outputs"])==62
+    workflow_context=next(c for c in components if str(c["props"].get("value","")).startswith("### Scenario workspace"))
+    chat_context=next(c for c in components if c["type"]=="markdown" and "Chat answers use the project knowledge base" in str(c["props"].get("value","")))
+    for component_id in (workflow_context["id"],chat_context["id"],workspace_context["id"],settings_context["id"],report_view["id"],
                          scenario_view["id"],log_view["id"]):
         assert component_id in workspace_event["outputs"]
     plot_picker=next(c for c in components if c["props"].get("label")=="Select plot")
@@ -298,20 +300,20 @@ def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkey
     monkeypatch.setattr(callbacks,"load_run_details",lambda run_id: details)
 
     values=callbacks.load_run_workspace("run-id")
-    assert len(values)==54
+    assert len(values)==62
     assert "run-id" in values[0]
-    assert values[1]=="### Validated saved result"
-    assert values[3]=="Saved run plan" and values[4]=="Saved agent event"
-    assert values[15]=="Run specific scenario"
-    assert values[25]==1.25
-    assert values[33].iloc[0].passengers==8
-    assert values[34].iloc[0].origin=="ORD"
-    assert values[35]==""
-    assert values[36] is False
-    assert values[40]["interactive"] is False
-    assert values[45]=="Run summary"
-    assert json.loads(values[47])==report
-    assert values[53].startswith("### Active run settings")
+    assert values[9]=="### Validated saved result"
+    assert values[11]=="Saved run plan" and values[12]=="Saved agent event"
+    assert values[23]=="Run specific scenario"
+    assert values[33]==1.25
+    assert values[41].iloc[0].passengers==8
+    assert values[42].iloc[0].origin=="ORD"
+    assert values[43]==""
+    assert values[44] is False
+    assert values[48]["interactive"] is False
+    assert values[53]=="Run summary"
+    assert json.loads(values[55])==report
+    assert values[61].startswith("### Active run settings")
 
 def test_callback_and_exports():
     _,flights,demand=load_inputs()
