@@ -96,11 +96,13 @@ Ollama scenario conversion allows 180 seconds by default for a local model respo
 ### Model release and plots
 The Settings tab displays the shipped model versions and held-out metrics. See
 [Trained-models/README.md](Trained-models/README.md) for offline training and promotion.
-To train a separate candidate: `python -m Helpers.train_models --output-dir Optimized_Runs/Models/candidate`.
+To train a separate candidate: `python -m Helpers.train_models --output-dir Trained-models/candidates/candidate`.
 Serving always loads the approved artifacts; stop the app before any replacement and restart it.
 
-The app starts without creating plot files or requiring a Runs folder. Each completed optimization
-creates `Optimized_Runs/<run-id>/` with the allocation, report, log, scenario snapshot, and a `plots/`
+The app starts without creating run or plot files. Only clicking **Optimize routing** creates a
+timestamped `Optimized_Runs/<run-id>/` folder, after the scenario JSON has been reviewed and applied.
+Preset saves, startup, solver calls from agents, and the optional MCP solver tool do not persist runs.
+Each completed optimization creates the allocation, report, log, scenario snapshot, and a `plots/`
 subfolder containing nine interactive HTML reports and nine SVG previews. Open the HTML or SVG
 files in that run's `plots/` folder. With the recommended VS Code extension installed, HTML reports
 open in Chrome on a single click. Use the **Runs** tab to browse prior timestamped runs, inspect

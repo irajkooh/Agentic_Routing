@@ -1,10 +1,9 @@
 from Backend.schemas import Scenario,parse_records
 from Agents.workflow import workflow
 from Helpers.data_loader import load_inputs
-from Helpers.export_utils import export_solution
 from Backend.prediction_policy import prediction_mode_details, should_use_predictions
 
-def solve_routing(scenario=None,flights=None,demand=None,scenario_profile=None,save_outputs=False):
+def solve_routing(scenario=None,flights=None,demand=None,scenario_profile=None):
     airports,default_flights,default_demand=load_inputs()
     airport_codes=airports.airport.tolist()
     scenario=Scenario.model_validate(scenario or {})
@@ -28,8 +27,6 @@ def solve_routing(scenario=None,flights=None,demand=None,scenario_profile=None,s
         f"Prediction mode: {'ON' if prediction_details['enabled'] else 'OFF'}. "
         f"{prediction_details['why']} {prediction_details['effect']}")
     state["scenario_profile"]=scenario_profile or {"name":"custom","matches_preset":False}
-    if save_outputs:
-        state["exports"]=export_solution(state)
     return state
 
 def public_result(state):

@@ -326,7 +326,7 @@ def create_ui():
             inputs=[weekend,weather,congestion,fuel],
             outputs=[predictions,prediction_mode_status,prediction_feedback,run],
             queue=False,js=disable_optimize_js
-        ).then(run_routing,inputs=inputs,outputs=outputs,concurrency_limit=2,api_name="optimize").then(
+        ).then(run_routing,inputs=inputs,outputs=outputs,concurrency_limit=2,api_name=False).then(
             load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
         reset.click(lambda:(demand.copy(),flights.copy()),outputs=[demand_input,flight_input],queue=False)
     return demo

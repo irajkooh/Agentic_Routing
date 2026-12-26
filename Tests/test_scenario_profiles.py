@@ -99,8 +99,7 @@ def test_editable_profiles_run_through_agent_workflow():
     )
     for name in list_scenario_profiles():
         result = solve_routing(load_scenario_profile(name)["scenario"],
-                               scenario_profile={"name": name, "matches_preset": True},
-                               save_outputs=False)
+                               scenario_profile={"name": name, "matches_preset": True})
         assert result["validation"]["valid"], name
         assert all(any(line.startswith(agent) for line in result["execution_log"])
                    for agent in expected_agents), name

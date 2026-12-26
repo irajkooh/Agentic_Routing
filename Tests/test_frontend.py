@@ -119,7 +119,8 @@ def test_gradio_controls():
     assert prediction_feedback["id"] in prediction_step.get("outputs",[])
     assert run["id"] in prediction_step.get("outputs",[])
     assert "button.disabled = true" in prediction_step.get("js","")
-    assert optimize_step.get("api_name")=="optimize" and run_picker["id"] in optimize_step.get("outputs",[])
+    assert optimize_step.get("api_name") is False
+    assert run_picker["id"] in optimize_step.get("outputs",[])
     assert delete_picker["id"] in optimize_step.get("outputs",[])
     workspace_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[run_picker["id"],profile["id"]])
     assert workspace_event.get("api_name")=="load_run_workspace" and len(workspace_event["outputs"])==62
@@ -329,16 +330,16 @@ def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkey
     assert values[61].startswith("### Active run settings")
 
 def test_callback_and_exports(tmp_path,monkeypatch):
-    from Agents import tools
     from Frontend import callbacks
     from Helpers.export_utils import export_solution
     from Helpers.plot_manager import save_run_plots
 
     output_root=tmp_path/"Optimized_Runs"
-    monkeypatch.setattr(tools,"export_solution",
-        lambda state:export_solution(state,output_dir=output_root))
+    monkeypatch.setattr(callbacks,"OPTIMIZED_RUNS_ROOT",output_root)
+    monkeypatch.setattr(callbacks,"export_solution",
+        lambda state,output_dir:export_solution(state,output_dir=output_dir))
     monkeypatch.setattr(callbacks,"save_run_plots",
-        lambda state,run_id:save_run_plots(state,root=output_root,run_id=run_id))
+        lambda state,root,run_id:save_run_plots(state,root=root,run_id=run_id))
     monkeypatch.setattr(callbacks,"list_saved_runs",
         lambda:[path.name for path in output_root.iterdir() if path.is_dir()])
     _,flights,demand=load_inputs()
@@ -361,12 +362,17 @@ def test_callback_and_exports(tmp_path,monkeypatch):
     assert Path(result[10]).parent == Path(result[8]).parent / "plots"
 
 
-def test_plot_failure_rolls_back_unpaired_output_run(monkeypatch):
+def test_plot_failure_rolls_back_unpaired_output_run(tmp_path,monkeypatch):
     from Frontend import callbacks
+    from Helpers.export_utils import export_solution
     _,flights,demand=load_inputs()
     created={}
+    output_root=tmp_path/"Optimized_Runs"
+    monkeypatch.setattr(callbacks,"OPTIMIZED_RUNS_ROOT",output_root)
+    monkeypatch.setattr(callbacks,"export_solution",
+        lambda state,output_dir:export_solution(state,output_dir=output_dir))
 
-    def fail_plot_bundle(state,run_id):
+    def fail_plot_bundle(state,root,run_id):
         created["directory"]=Path(state["exports"]["directory"])
         raise RuntimeError("synthetic plot failure")
 

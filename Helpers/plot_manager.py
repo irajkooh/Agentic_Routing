@@ -257,9 +257,9 @@ def _write_bundle(directory, figures):
         _add_svg_legend_toggles(svg_path)
 
 
-def save_run_plots(state, root=None, kind="optimization", run_id=None):
-    repository = Path(__file__).resolve().parents[1]
-    output_root = Path(root) if root is not None else repository / "Optimized_Runs"
+def save_run_plots(state, root, kind="optimization", run_id=None):
+    """Save a plot bundle under an explicit destination chosen by the caller."""
+    output_root = Path(root)
     safe_kind = "".join(char if char.isalnum() or char in "-_" else "-" for char in kind)
     run_directory = output_root / (run_id or create_run_id(safe_kind))
     directory = run_directory / "plots"

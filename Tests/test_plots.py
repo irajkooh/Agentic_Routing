@@ -1,5 +1,6 @@
 import json
 import ast
+import inspect
 import shutil
 import zipfile
 from pathlib import Path
@@ -45,6 +46,23 @@ def test_plots_per_run(tmp_path):
             assert archive.testzip() is None
             assert "plotly.min.js" in archive.namelist()
             assert len([n for n in archive.namelist() if n.endswith(".html")])==9
+
+
+def test_solver_is_pure_and_run_export_helpers_require_explicit_destinations():
+    from Helpers.export_utils import export_solution
+    state=solve_routing()
+    assert "exports" not in state
+    assert "save_outputs" not in inspect.signature(solve_routing).parameters
+    assert inspect.signature(export_solution).parameters["output_dir"].default is inspect.Parameter.empty
+    assert inspect.signature(save_run_plots).parameters["root"].default is inspect.Parameter.empty
+
+
+def test_optional_mcp_solver_does_not_persist_runs():
+    source=Path(__file__).resolve().parents[1]/"Agents/mcp_registry.py"
+    text=source.read_text(encoding="utf-8")
+    assert "save_run_plots" not in text
+    assert "export_solution" not in text
+    assert "save_outputs" not in text
 
 def test_app_startup_does_not_create_run_plots():
     source=Path(__file__).resolve().parents[1]/"app.py"

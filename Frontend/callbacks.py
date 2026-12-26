@@ -7,9 +7,10 @@ from Backend.schemas import Scenario
 from Backend.prediction_policy import prediction_mode_details, prediction_notice, should_use_predictions
 from Agents.tools import solve_routing
 from Helpers.data_loader import load_inputs
+from Helpers.export_utils import export_solution
 from Frontend.visualizations import network_plot,capacity_plot
 from Helpers.plot_manager import save_run_plots
-from Helpers.run_history import list_saved_runs, load_run_details, latest_run_for_scenario
+from Helpers.run_history import OPTIMIZED_RUNS_ROOT, list_saved_runs, load_run_details, latest_run_for_scenario
 from Helpers.scenario_profiles import (
     list_scenario_profiles,
     load_scenario_profile,
@@ -403,7 +404,10 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
                           "matches_preset":preset is not None and
                           scenario.model_dump(exclude={"llm_provider"})==preset.model_dump(exclude={"llm_provider"})}
         state=solve_routing(scenario,flights.to_dict("records"),demand.to_dict("records"),
-                            scenario_profile=profile_info,save_outputs=True)
+                            scenario_profile=profile_info)
+        # Persistence belongs to this UI callback, which is chained only from
+        # the Optimize routing button. All other solver entry points are pure.
+        state["exports"]=export_solution(state,output_dir=OPTIMIZED_RUNS_ROOT)
         v=state["validation"]
         report=state["final_report"]+partial_service_guidance(scenario,state["solution"].get("status"))
         allocation=state["solution"]["allocations"] if v["valid"] else []
@@ -418,7 +422,9 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
                  f"${v['total_cost']:,.0f} total cost  ·  {v['mean_hours']:.2f} h mean journey"
                  if v["valid"] else "### No validated allocation released")
         try:
-            plot_dir, plot_zip = save_run_plots(state,run_id=state["exports"]["run_id"])
+            plot_dir, plot_zip = save_run_plots(
+                state,root=OPTIMIZED_RUNS_ROOT,run_id=state["exports"]["run_id"]
+            )
             required_outputs = (
                 state["exports"]["csv"], state["exports"]["json"],
                 state["exports"]["log"], state["exports"]["scenario"], str(plot_zip),

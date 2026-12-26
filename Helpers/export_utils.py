@@ -8,10 +8,9 @@ ROUTE_COLUMNS=["Origin","Destination","Path","Passengers","Cost/person",
                "Hours/person","Expected delayed legs/person"]
 
 
-def export_solution(state, output_dir=None):
-    """Save a run's scenario snapshot, report, log, and allocation CSV."""
-    repository=Path(__file__).resolve().parents[1]
-    output_root=Path(output_dir) if output_dir is not None else repository/"Optimized_Runs"
+def export_solution(state, output_dir):
+    """Save outputs under an explicit destination chosen by the caller."""
+    output_root=Path(output_dir)
     created_at=datetime.now(timezone.utc)
     run_id=create_run_id("optimization")
     directory=output_root/run_id

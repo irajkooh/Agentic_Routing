@@ -13,7 +13,7 @@ still operate on supplied scenario values.
 To train a candidate, activate .venv and run:
 
 ```bash
-python -m Helpers.train_models --output-dir Optimized_Runs/Models/candidate
+python -m Helpers.train_models --output-dir Trained-models/candidates/candidate
 ```
 
 Inspect metrics and metadata before promotion. To replace the local deployed bundle,
