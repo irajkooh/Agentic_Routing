@@ -13,9 +13,9 @@ deterministic and never delegate allocation or validation to an LLM. Chat retrie
 answer from retrieved passages with source citations or say it does not know. The index refreshes
 when source files change and is stored under ignored `.cache/`.
 
-The main tabs appear in this order: Workflow, Optimize, Inputs, Agents, Results, Chat, Runs,
+The main tabs appear in this order: Workflow, Optimize, Results, Chat, Inputs, Agents, Runs,
 Simulation, and Settings. Workflow is first and its show-workflow control is on by default. The
-Optimize tab holds scenario presets and conversion; Chat follows Results. Editable preset files
+Optimize tab holds scenario presets and conversion; Results and Chat follow it directly. Editable preset files
 live in the project-root `Scenarios/` folder. Edit a preset before launching or create one from the
 Optimize tab using the current settings and input tables. Selecting a preset loads it for optimization.
 Each completed optimization saves the exact effective scenario plus the

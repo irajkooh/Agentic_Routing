@@ -37,7 +37,8 @@ previews, `manifest.json`, the local Plotly JavaScript dependency, and `plots.zi
 failure removes that run's output folder so an incomplete bundle cannot leave a partial run.
 Generated `Outputs/Runs/` files are excluded from Git.
 
-The Workflow tab is first and shows the workflow panel by default. Chat follows Results. Optional live LLM providers and
+The Workflow tab is first and shows the workflow panel by default. Results and Chat follow Optimize
+directly, in that order. Optional live LLM providers and
 Hugging Face deployment require their own service configuration and are not exercised by the local
 test suite. The warning count can change with dependency versions; warnings do not indicate failed
 tests.

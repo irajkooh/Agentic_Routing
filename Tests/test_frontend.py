@@ -77,7 +77,7 @@ def test_gradio_controls():
     assert any((request["id"],"input") in d.get("targets",[]) and run["id"] in d.get("outputs",[])
                for d in cfg["dependencies"])
     tabs=[c["props"]["label"] for c in components if c["type"]=="tabitem"]
-    assert tabs[0:2]==["Workflow","Optimize"] and "Runs" in tabs
+    assert tabs[0:4]==["Workflow","Optimize","Results","Chat"] and "Runs" in tabs
     assert tabs.index("Chat")==tabs.index("Results")+1
     assert any(c["props"].get("label")=="Delete all saved runs" for c in components)
     assert any(c["props"].get("label")=="Runs to delete (select multiple)" for c in components)

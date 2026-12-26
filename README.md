@@ -43,7 +43,7 @@ python -m Helpers.data_generator
 ```
 
 ### Gradio workflow
-The main tabs are **Workflow**, **Optimize**, **Inputs**, **Agents**, **Results**, **Chat**, **Runs**,
+The main tabs are **Workflow**, **Optimize**, **Results**, **Chat**, **Inputs**, **Agents**, **Runs**,
 **Simulation**, and **Settings**. **Workflow** opens first and shows the agent workflow by default.
 Its included SVG is rendered with Mermaid from
 the compiled LangGraph and checked against its current source. The accordion exposes the Mermaid

@@ -90,26 +90,6 @@ def create_ui():
                     The field-by-field ranges and examples are in `Scenarios/README.md`.
                     """)
                 graph=gr.Plot(value=network_plot(airports,flights.to_dict("records")),label="Routing network")
-            with gr.Tab("Inputs"):
-                gr.Markdown("### Passenger demand")
-                demand_input=gr.Dataframe(value=demand,datatype=["str","str","number"],interactive=True,
-                       row_count=(len(demand),"dynamic"),col_count=(3,"fixed"),type="pandas")
-                gr.Markdown("### Flight connections")
-                flight_input=gr.Dataframe(value=flights,datatype=["str","str","number","number","number","number"],
-                    interactive=True,row_count=(len(flights),"dynamic"),col_count=(6,"fixed"),type="pandas")
-                with gr.Row():
-                    cost=gr.Slider(0,100,value=baseline.weights[0],label="Cost weight")
-                    time=gr.Slider(0,100,value=baseline.weights[1],label="Time weight")
-                    risk=gr.Slider(0,100,value=baseline.weights[2],label="Delay risk weight")
-                with gr.Row():
-                    spare=gr.Slider(0,50,value=baseline.spare_capacity*100,step=1,label="Reserve seats (%)")
-                    max_stops=gr.Slider(0,3,value=baseline.max_stops,step=1,label="Maximum stops")
-                    max_hours=gr.Slider(1,24,value=baseline.max_hours,step=.5,label="Maximum journey hours")
-                    connection=gr.Slider(0,4,value=baseline.connection_hours,step=.25,label="Connection allowance (h)")
-            with gr.Tab("Agents"):
-                gr.Markdown("### Supervisor · Network · Demand · Risk · Cost · Routing · Optimization · Validation · Disruption")
-                plan=gr.Textbox(label="Supervisor interpretation",interactive=False,lines=3)
-                log=gr.Textbox(label="Execution log",interactive=False,lines=12)
             with gr.Tab("Results"):
                 routes=gr.Dataframe(headers=ROUTE_COLUMNS,interactive=False)
                 caps=gr.Plot(label="Flight capacity utilization")
@@ -137,6 +117,26 @@ def create_ui():
                     with gr.Column():
                         for index,faq in enumerate(FAQS[5:],start=6):
                             faq_buttons.append(gr.Button(faq["question"],elem_id=f"system-faq-{index}"))
+            with gr.Tab("Inputs"):
+                gr.Markdown("### Passenger demand")
+                demand_input=gr.Dataframe(value=demand,datatype=["str","str","number"],interactive=True,
+                       row_count=(len(demand),"dynamic"),col_count=(3,"fixed"),type="pandas")
+                gr.Markdown("### Flight connections")
+                flight_input=gr.Dataframe(value=flights,datatype=["str","str","number","number","number","number"],
+                    interactive=True,row_count=(len(flights),"dynamic"),col_count=(6,"fixed"),type="pandas")
+                with gr.Row():
+                    cost=gr.Slider(0,100,value=baseline.weights[0],label="Cost weight")
+                    time=gr.Slider(0,100,value=baseline.weights[1],label="Time weight")
+                    risk=gr.Slider(0,100,value=baseline.weights[2],label="Delay risk weight")
+                with gr.Row():
+                    spare=gr.Slider(0,50,value=baseline.spare_capacity*100,step=1,label="Reserve seats (%)")
+                    max_stops=gr.Slider(0,3,value=baseline.max_stops,step=1,label="Maximum stops")
+                    max_hours=gr.Slider(1,24,value=baseline.max_hours,step=.5,label="Maximum journey hours")
+                    connection=gr.Slider(0,4,value=baseline.connection_hours,step=.25,label="Connection allowance (h)")
+            with gr.Tab("Agents"):
+                gr.Markdown("### Supervisor · Network · Demand · Risk · Cost · Routing · Optimization · Validation · Disruption")
+                plan=gr.Textbox(label="Supervisor interpretation",interactive=False,lines=3)
+                log=gr.Textbox(label="Execution log",interactive=False,lines=12)
             with gr.Tab("Runs"):
                 gr.Markdown("Browse timestamped optimization folders and inspect the same reports, inputs, logs, and plots saved under `Outputs/Runs/`.")
                 with gr.Row():

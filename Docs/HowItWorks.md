@@ -4,8 +4,8 @@
 
 This application demonstrates routing methods with invented airline data. It does not book,
 dispatch, or schedule real flights. The Workflow tab opens first and shows the compiled LangGraph
-workflow by default. The tab order is Workflow, Optimize, Inputs, Agents, Results, Chat, Runs,
-Simulation, and Settings; Chat comes directly after Results.
+workflow by default. The tab order is Workflow, Optimize, Results, Chat, Inputs, Agents, Runs,
+Simulation, and Settings. Results and Chat follow Optimize directly.
 
 ## Current release at a glance
 
@@ -146,3 +146,100 @@ changing schedules. The app does not ticket, rebook, dispatch, or control aircra
 providers and hosted deployment need separate configuration and are not covered by offline tests.
 See `ARCHITECTURE.md`, `AGENT_DESIGN.md`, `MATHEMATICAL_MODEL.md`, `DATA_SCHEMA.md`, and
 `DEPLOYMENT.md` for details.
+
+## 7. End-to-end: historical data, predictions, and route optimization
+
+This section follows one optimization from the files that provide model history through the
+validated saved result. “Historical” here means the bundled synthetic training examples. The app
+does not receive real airline history, and it does not retrain a model when a user clicks Optimize.
+
+### A. Build and approve the prediction models (offline release process)
+
+1. `Helpers/data_generator.py` creates reproducible synthetic tables under `Data/`. The three
+   model history files have different targets: `historical_bookings.csv` contains a base passenger
+   count, a weekend flag, and observed synthetic passenger counts; `historical_delays.csv` contains
+   a base delay risk, weather, congestion, and a delayed/not-delayed label; `historical_costs.csv`
+   contains a base cost, fuel index, and synthetic cost.
+2. `Helpers/train_models.py` sorts each table by its synthetic `day` field and holds out the last
+   20% of distinct days for evaluation. It fits on the earlier 80% only. Demand and cost use linear
+   regression. Delay risk uses logistic regression and predicts the probability of the positive
+   `delayed` class.
+3. The helper records held-out metrics, feature and target names, data and artifact checksums,
+   package versions, row counts, and a shared release ID in `Trained-models/<Model>/`. It reloads
+   each saved artifact and checks inference before promoting the release. These files are reviewed
+   and shipped as approved artifacts; model fitting is an explicit offline task.
+
+### B. Prepare the request and exact inputs
+
+4. At app startup, the app reads the synthetic airport, flight, and origin-destination (OD) demand
+   tables. The user can edit the demand and flight tables in Inputs. A preset can supply scenario
+   controls and table rows. The saved scenario for a run later captures the exact rows submitted,
+   so the result can be traced to its input.
+5. The user describes any requested disruption in the Optimize tab. A configured LLM may translate
+   that text into a proposed Scenario JSON object, including explicit flight-leg removals when the
+   note identifies unavailable connections. This step is a text-to-settings adapter: it does not
+   estimate passengers, predict delay probabilities, choose routes, or allocate seats.
+6. The user reviews the JSON and applies it. The app validates the fields and updates the controls
+   and applicable input rows. Optimization stays locked until conversion, review, and apply have
+   completed. A preset can still be saved at any time; choosing one does not bypass this run gate.
+7. The applied Scenario determines the objective weights, demand and capacity factors, airport
+   closure, stop and time limits, connection allowance, partial-service setting, prediction toggle,
+   and model features such as weekend, weather, congestion, and fuel index. These controls and the
+   current input tables, rather than an LLM response, determine the backend request.
+
+### C. Turn the current inputs into model estimates
+
+8. The supervisor records the request context. The preparation nodes then handle demand, risk, and
+   cost independently. If **Use synthetic predictions** is off, the app uses table demand times the
+   demand factor (rounded to an integer), the table risk per flight leg, and the table cost per leg.
+   No prediction artifact is needed for those values.
+9. If predictions are on, the demand model receives one row per current OD pair: `base` is that
+   row’s entered passenger count and `weekend` is the scenario flag. Its linear-regression estimate
+   is multiplied by the demand factor and rounded to a non-negative integer. This produces the
+   optimized demand for that OD pair; it is not an LLM-generated number.
+10. The risk model receives one row per current directed flight leg: `base_risk` is the entered
+    risk for that leg, with the scenario weather and congestion values. Logistic regression returns
+    the estimated probability of a delay, rounded to four decimal places. The path model later sums
+    leg probabilities as expected delayed passenger-legs; this sum is not a joint probability that
+    the whole itinerary is delayed.
+11. The cost model receives one row per flight leg: `base_cost` is its entered per-passenger cost
+    and `fuel_index` comes from the scenario. Linear regression returns a non-negative predicted
+    per-passenger leg cost, rounded to cents. The model artifacts are checked for compatible
+    metadata, package versions, checksums, feature schemas, and a consistent release before use.
+
+### D. Construct available flights and candidate paths
+
+12. The network node computes usable integer seats for every entered leg as
+    `floor(capacity × capacity_factor × (1 − reserve_fraction))`. A leg touching the closed airport
+    gets zero usable seats. Only positive-capacity legs become directed edges in the NetworkX graph.
+13. For every OD pair with positive predicted or entered demand, the routing node enumerates simple
+    paths through that directed graph. It respects the maximum number of stops and drops paths
+    whose total flight hours plus the connection allowance per transfer exceed the scenario’s
+    maximum journey time.
+14. For each remaining path it totals per-leg cost, flight plus connection hours, and per-leg risk.
+    The three user weights are normalized to sum to one. A route’s ranking score is
+    `cost_weight × cost / 500 + time_weight × hours / 12 + risk_weight × risk / 2`. The solver uses
+    a rounded integer version of this score for deterministic integer optimization; reports retain
+    unrounded cost, hours, and risk totals.
+
+### E. Allocate passengers, validate, and save
+
+15. OR-Tools CP-SAT creates a non-negative integer decision variable for each candidate path. In
+    strict mode, allocations across paths for every OD pair must equal its demand. For every flight
+    leg, the passengers on all paths using that leg must fit its usable capacity. The solver
+    minimizes the sum of allocated passengers multiplied by each path’s weighted score.
+16. If strict service is infeasible, the solver releases no allocation unless **Allow partial
+    service** was explicitly enabled. In that mode it first maximizes total passengers served,
+    fixes that best service count, and then minimizes route score. Solver status and whether an
+    optimum was proven remain explicit in the result.
+17. An independent validator checks the returned paths, demand totals, leg capacities, closures,
+    and reported metrics against the scenario and the submitted input records. A result that fails
+    validation is not treated as a released routing solution.
+18. For a valid completed run, the app writes one local-time timestamped folder under
+    `Outputs/Runs/`. It saves the applied scenario and exact input rows, allocations, report,
+    execution log, and nine HTML plus nine SVG plots in that same run. The Results tab displays the
+    table, validation metrics, and download controls; the Runs tab can reopen saved run contents.
+
+The entire prediction-to-allocation path is deterministic backend work once the reviewed scenario
+and inputs are fixed. LLMs may help interpret text or answer knowledge-base questions, but do not
+train the shipped models, calculate predictions, enumerate allocations, or validate solver output.
