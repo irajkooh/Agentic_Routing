@@ -240,5 +240,9 @@
         "passengers": 50
       }
     ]
-  }
+  },
+  "name": "Scenario Dec 24 1 PM",
+  "is_default": false,
+  "created_at_local": "2026-12-26T10:24:26-06:00",
+  "created_at_utc": "2026-12-26T16:24:26+00:00"
 }

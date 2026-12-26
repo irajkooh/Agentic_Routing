@@ -17,7 +17,12 @@ from Frontend.visualizations import network_plot
 from Frontend.workflow_view import create_workflow_view
 from Frontend.settings import allowed_providers, default_provider
 from Backend.model_store import model_inventory
-from Helpers.scenario_profiles import list_scenario_profiles, load_scenario_profile, scenario_control_values
+from Helpers.scenario_profiles import (
+    default_scenario_profile_name,
+    list_scenario_profiles,
+    load_scenario_profile,
+    scenario_control_values,
+)
 from Frontend.system_chat import FAQS, chat_answer, submit_chat_question
 from Helpers.run_history import (
     RUNS_ROOT,
@@ -32,9 +37,10 @@ from Helpers.run_history import (
 def create_ui():
     airports,flights,demand=load_inputs()
     profile_names=list_scenario_profiles()
-    if "baseline" not in profile_names:
-        raise ValueError("Scenarios/baseline.json is required")
-    baseline_profile=load_scenario_profile("baseline")
+    default_profile_name=default_scenario_profile_name()
+    if default_profile_name not in profile_names:
+        raise ValueError("The default scenario profile must appear in Scenarios/.")
+    baseline_profile=load_scenario_profile(default_profile_name)
     baseline=baseline_profile["scenario"]
     demand=pd.DataFrame(baseline_profile["input_data"]["demand"],columns=["origin","destination","passengers"])
     flights=pd.DataFrame(baseline_profile["input_data"]["flights"],columns=["origin","destination","capacity","cost","hours","risk"])
@@ -56,15 +62,16 @@ def create_ui():
                 create_workflow_view()
             with gr.Tab("Optimize"):
                 metrics=gr.Markdown("### 8 airports · 800 baseline passengers · 12 flight connections")
-                profile=gr.Dropdown(profile_names,value="baseline",label="Synthetic scenario preset (edit JSON in Scenarios/ before launching)",elem_id="scenario-profile")
+                profile=gr.Dropdown(profile_names,value=default_profile_name,label="Synthetic scenario preset (edit JSON in Scenarios/ before launching)",elem_id="scenario-profile")
                 with gr.Row():
-                    new_scenario_name=gr.Textbox(label="New scenario name",placeholder="Winter disruption scenario",scale=3)
+                    new_scenario_name=gr.Textbox(label="New scenario name",value="scenario_1",
+                                                 placeholder="Winter disruption scenario",scale=3)
                     save_scenario=gr.Button("Save current scenario as preset",scale=2,
                                             interactive=True,elem_id="save-scenario-button")
                 scenario_save_status=gr.Markdown(
                     "Save the current settings and Inputs tables at any time. Optimization still requires "
                     "converting the planning note, reviewing the JSON, and clicking **Apply JSON to controls**. "
-                    "Names can include spaces, such as `scenario_1`."
+                    "Enter a readable name, such as `Winter storm in Atlanta`. Saved filenames append the local date/time and UTC offset."
                 )
                 request=gr.Textbox(label="Routing request / planning note",value=baseline.request,lines=2,max_lines=5)
                 provider=gr.Dropdown(allowed_providers(),value=default_provider(),
@@ -210,7 +217,7 @@ def create_ui():
             inputs=[new_scenario_name,request,cost,time,risk,spare,max_stops,max_hours,connection,
                     closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,
                     fuel,time_limit,provider,demand_input,flight_input,conversion_ready],
-            outputs=[profile,scenario_save_status,run,save_scenario],queue=False)
+            outputs=[profile,scenario_save_status,run,save_scenario,new_scenario_name],queue=False)
         convert_scenario.click(convert_request_to_scenario_json,
             inputs=[request,cost,time,risk,spare,max_stops,max_hours,connection,closed,cap_factor,
                     demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit,provider,flight_input],

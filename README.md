@@ -68,7 +68,9 @@ It is not a booking, dispatch, air traffic control, or aircraft rotation system.
 ### Editable scenario presets
 Edit a JSON preset before launching, or adjust the Optimize tab settings and Inputs tables and choose
 **Save current scenario as preset** to create a new one. Selecting a preset loads its settings and
-input rows. The exact effective
+input rows. New preset filenames append the local creation date/time and numeric UTC offset; the
+original name and both local and UTC creation times stay in the JSON. Reusing a name creates another
+timestamped preset instead of replacing the earlier one. The exact effective
 scenario and submitted flight and demand inputs are saved to `Outputs/Runs/<run-id>/scenario.json`.
 Use the field guide in [Scenarios/README.md](Scenarios/README.md) for units, ranges, and examples,
 or describe the scenario in plain language in the Optimize tab and convert it to reviewable JSON. Time-window

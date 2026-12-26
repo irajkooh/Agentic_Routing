@@ -12,8 +12,17 @@ import pytest
 def test_mermaid():
     source=mermaid_source()
     assert "supervisor" in source and "disruption" in source
-    assert (ROOT/"Outputs/Workflows/workflow.mmd").read_text()==source
+    assert (ROOT/"Frontend/workflow.mmd").read_text()==source
     assert "<svg" in diagram_markup()
+
+def test_app_ui_starts_without_outputs_directory(tmp_path,monkeypatch):
+    from Frontend import gradio_ui
+    missing_outputs=tmp_path/"Outputs"
+    monkeypatch.setattr(gradio_ui,"RUNS_ROOT",missing_outputs/"Runs")
+    monkeypatch.setattr(gradio_ui,"list_saved_runs",lambda:[])
+    demo=create_ui()
+    assert demo is not None
+    assert not missing_outputs.exists()
 
 def test_gradio_controls():
     demo=create_ui()
@@ -52,7 +61,7 @@ def test_gradio_controls():
     assert run["props"]["interactive"] is False
     assert "Save the current settings and Inputs tables at any time" in save_help["props"]["value"]
     assert save_scenario["props"]["interactive"] is True
-    assert "scenario_1" in save_help["props"]["value"]
+    assert "date/time and UTC offset" in save_help["props"]["value"]
     assert any(d.get("inputs")==[toggle["id"]] and d.get("outputs")==[panel["id"]] for d in cfg["dependencies"])
     preset_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[profile["id"]])
     assert (profile["id"],"select") in preset_event.get("targets",[])
@@ -68,7 +77,7 @@ def test_gradio_controls():
     assert any(c["props"].get("label")=="Scenario field guide" for c in components)
     assert chat["props"]["type"]=="messages"
     assert provider["props"]["value"] in [choice[1] for choice in provider["props"]["choices"]]
-    assert any((save_scenario["id"],"click") in d.get("targets",[]) and len(d.get("outputs",[]))==4
+    assert any((save_scenario["id"],"click") in d.get("targets",[]) and len(d.get("outputs",[]))==5
                for d in cfg["dependencies"])
     assert any((run["id"],"click") in d.get("targets",[]) for d in cfg["dependencies"])
     assert any((scenario_json["id"],"change") in d.get("targets",[]) and run["id"] in d.get("outputs",[])
@@ -118,16 +127,40 @@ def test_dashboard_preset_can_be_saved_before_scenario_apply(monkeypatch):
     from Frontend import callbacks
     _,flights,demand=load_inputs()
     saved={}
+    timestamped_name="scenario_1_20261226T114500_UTC-0600"
     monkeypatch.setattr(callbacks,"save_scenario_profile",
-        lambda name,scenario,flight_rows,demand_rows: saved.update(name=name) or name)
-    monkeypatch.setattr(callbacks,"list_scenario_profiles",lambda:["baseline","scenario_1"])
+        lambda name,scenario,flight_rows,demand_rows: saved.update(name=name) or timestamped_name)
+    monkeypatch.setattr(callbacks,"list_scenario_profiles",lambda:["baseline_20261224T112400_UTC-0600",timestamped_name])
     result=callbacks.save_dashboard_scenario(
         "scenario_1","Weather note",50,30,20,0,1,12,1,"None",100,1,False,False,
         False,.2,.2,1,15,"none",demand,flights,False,
     )
     assert saved["name"]=="scenario_1"
-    assert "scenario_1" in result[1]
+    assert timestamped_name in result[1]
     assert result[2]["interactive"] is False
+    assert result[4]=="scenario_1"
+
+def test_dashboard_preset_validation_is_inline_and_provider_optional(monkeypatch):
+    from Frontend import callbacks
+    _,flights,demand=load_inputs()
+    called=[]
+    timestamped_name="scenario_2_20261226T114501_UTC-0600"
+    monkeypatch.setattr(callbacks,"save_scenario_profile",
+        lambda *args: called.append(args) or timestamped_name)
+    monkeypatch.setattr(callbacks,"list_scenario_profiles",lambda:["baseline_20261224T112400_UTC-0600",timestamped_name])
+    blank=callbacks.save_dashboard_scenario(
+        "   ","Weather note",50,30,20,0,1,12,1,"None",100,1,False,False,
+        False,.2,.2,1,15,"none",demand,flights,False,
+    )
+    assert "Enter a scenario name" in blank[1]
+    assert not called
+    saved=callbacks.save_dashboard_scenario(
+        "scenario_2","Weather note",50,30,20,0,1,12,1,"None",100,1,False,False,
+        False,.2,.2,1,15,"none",demand,flights,False,
+    )
+    assert len(called)==1
+    assert called[0][1].llm_provider=="none"
+    assert f"Saved `Scenarios/{timestamped_name}.json`" in saved[1]
 
 def test_callback_and_exports():
     _,flights,demand=load_inputs()

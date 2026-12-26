@@ -1,25 +1,25 @@
 {
-  "description": "ATL closure exercising network changes and opt-in partial-service recovery.",
+  "description": "Weekend forecast with elevated OD demand and predictive cost and delay inputs.",
   "scenario": {
-    "request": "Plan around the ATL closure. Use partial service only if full service is infeasible.",
+    "request": "Plan for a high-demand weekend. Balance cost, journey time, and delay risk; serve as many passengers as feasible if full service is impossible.",
     "weights": [
-      45,
+      40,
       25,
-      30
+      35
     ],
-    "spare_capacity": 0.0,
-    "max_stops": 2,
-    "max_hours": 16.0,
+    "spare_capacity": 0.05,
+    "max_stops": 1,
+    "max_hours": 14.0,
     "connection_hours": 1.0,
-    "closed_airport": "ATL",
+    "closed_airport": "None",
     "capacity_factor": 1.0,
-    "demand_factor": 1.0,
+    "demand_factor": 1.2,
     "allow_partial": true,
     "use_predictions": true,
-    "weekend": false,
-    "weather": 0.5,
-    "congestion": 0.55,
-    "fuel_index": 1.05,
+    "weekend": true,
+    "weather": 0.45,
+    "congestion": 0.6,
+    "fuel_index": 1.1,
     "llm_provider": "none",
     "time_limit": 15.0
   },
@@ -240,5 +240,9 @@
         "passengers": 50
       }
     ]
-  }
+  },
+  "name": "High demand weekend",
+  "is_default": false,
+  "created_at_local": "2026-12-24T11:24:26-06:00",
+  "created_at_utc": "2026-12-24T17:24:26+00:00"
 }

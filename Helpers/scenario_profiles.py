@@ -1,6 +1,7 @@
 """Load editable, synthetic routing scenario profiles from Scenarios/."""
 import json
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 from Backend.schemas import Scenario, parse_records
@@ -9,7 +10,7 @@ from Helpers.data_loader import load_inputs
 from Prompts import load_prompt
 
 SCENARIO_DIR = ROOT / "Scenarios"
-_PROFILE_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+_PROFILE_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$", re.IGNORECASE)
 
 
 def list_scenario_profiles():
@@ -17,6 +18,19 @@ def list_scenario_profiles():
     if not SCENARIO_DIR.is_dir():
         return []
     return sorted(path.stem for path in SCENARIO_DIR.glob("*.json") if _PROFILE_NAME.fullmatch(path.stem))
+
+
+def default_scenario_profile_name():
+    """Find the editable preset marked as the application default."""
+    if SCENARIO_DIR.is_dir():
+        for path in sorted(SCENARIO_DIR.glob("*.json")):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if data.get("is_default") is True and _PROFILE_NAME.fullmatch(path.stem):
+                return path.stem
+    raise ValueError("Scenarios/ must contain one preset marked as the default scenario.")
 
 
 def load_scenario_profile(name):
@@ -39,7 +53,8 @@ def load_scenario_profile(name):
         flights, demand = parse_records(raw_flights, raw_demand, airports.airport.tolist())
     except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
         raise ValueError(f"Could not load scenario profile {name}: {exc}") from exc
-    return {"name": name, "description": str(data.get("description", "")),
+    return {"name": name, "display_name": str(data.get("name", name)),
+            "description": str(data.get("description", "")),
             "scenario": scenario, "input_data": {"flights": flights, "demand": demand},
             "field_guide": data.get("field_guide", {})}
 
@@ -48,15 +63,12 @@ def save_scenario_profile(name, scenario, flights, demand):
     """Save a validated user-created scenario without replacing an existing preset."""
     if not isinstance(name, str):
         raise ValueError("Enter a name for the new scenario.")
-    name = name.strip()
-    if name.lower().endswith(".json"):
-        name = name[:-5]
-    name = re.sub(r"[^a-z0-9_-]+", "_", name.lower()).strip("_-")
-    if not name or not _PROFILE_NAME.fullmatch(name):
-        raise ValueError("Enter a scenario name containing at least one letter or number.")
-    path = SCENARIO_DIR / f"{name}.json"
-    if path.exists():
-        raise ValueError(f"Scenario '{name}' already exists. Choose a different preset name.")
+    display_name = name.strip()
+    if display_name.lower().endswith(".json"):
+        display_name = display_name[:-5].strip()
+    base_name = re.sub(r"[^a-z0-9_-]+", "_", display_name.lower()).strip("_-")
+    if not base_name or not _PROFILE_NAME.fullmatch(base_name):
+        raise ValueError("Enter a scenario name in the New scenario name field. Use at least one letter or number.")
     scenario = Scenario.model_validate(scenario)
     airports, _, _ = load_inputs()
     validated_flights, validated_demand = parse_records(
@@ -64,11 +76,24 @@ def save_scenario_profile(name, scenario, flights, demand):
     )
     if not SCENARIO_DIR.is_dir():
         SCENARIO_DIR.mkdir(parents=True)
-    baseline = json.loads((SCENARIO_DIR / "baseline.json").read_text(encoding="utf-8"))
+    default_profile = load_scenario_profile(default_scenario_profile_name())
+    created_local = datetime.now().astimezone()
+    created_utc = created_local.astimezone(timezone.utc)
+    suffix = created_local.strftime("%Y%m%dT%H%M%S_UTC%z")
+    name = f"{base_name}_{suffix}"
+    path = SCENARIO_DIR / f"{name}.json"
+    sequence = 2
+    while path.exists():
+        name = f"{base_name}_{suffix}_{sequence}"
+        path = SCENARIO_DIR / f"{name}.json"
+        sequence += 1
     data = {
-        "description": f"User-created scenario: {name.replace('_', ' ').replace('-', ' ')}.",
+        "name": display_name,
+        "description": f"User-created scenario: {display_name}.",
+        "created_at_local": created_local.isoformat(timespec="seconds"),
+        "created_at_utc": created_utc.isoformat(timespec="seconds"),
         "scenario": scenario.model_dump(mode="json"),
-        "field_guide": baseline["field_guide"],
+        "field_guide": default_profile["field_guide"],
         "input_data": {
             "source": "Saved from the Optimize tab using the current editable inputs.",
             "flights": validated_flights,

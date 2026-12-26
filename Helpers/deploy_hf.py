@@ -25,6 +25,7 @@ def main():
             target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(source,target)
         HfApi(token=token).upload_folder(repo_id=f"{owner}/Agentic_Routing",repo_type="space",
-                                        folder_path=stage,commit_message="Deploy tested Agentic_Routing source")
+                                        folder_path=stage,commit_message="Deploy tested Agentic_Routing source",
+                                        delete_patterns=["Scenarios/*.json", "Outputs/Workflows/workflow.mmd"])
 if __name__=="__main__":
     main()

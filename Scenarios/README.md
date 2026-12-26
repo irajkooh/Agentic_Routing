@@ -8,9 +8,13 @@ to load its settings and its flight and demand rows into the Inputs tab. Edits m
 used for that optimization; to keep edits as a reusable preset, save them in the JSON file.
 
 You can also create a preset from the Optimize tab: adjust the settings and Inputs tables, enter a
-friendly scenario name, then choose **Save current scenario as preset**. The app converts the name
-to a lowercase filename with underscores, writes one complete JSON file here, and selects it.
-Existing files are never overwritten; choose another name to make another scenario.
+friendly scenario name, then choose **Save current scenario as preset**. The app keeps that name in
+the JSON and builds a unique filename from its lowercase form plus the computer's local creation
+date/time and numeric UTC offset: `<name>_YYYYMMDDTHHMMSS_UTC±HHMM.json`. For example,
+`winter_storm_20261226T114500_UTC-0600.json`. Each new save gets a new timestamp, so repeated
+scenario names do not overwrite earlier presets. The JSON records both `created_at_local` and
+`created_at_utc`. The Baseline preset is marked with `is_default: true`, so its timestamped filename
+can change without changing which values the app loads at startup.
 
 If you would rather describe a situation in words, open the Optimize tab, write the whole situation in the
 planning note, select Ollama or OpenAI in the nearby provider dropdown, choose **Convert text to
