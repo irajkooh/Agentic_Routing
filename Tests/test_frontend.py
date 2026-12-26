@@ -41,6 +41,8 @@ def test_gradio_controls():
     save_scenario=next(c for c in components if c["props"].get("elem_id")=="save-scenario-button")
     apply_scenario=next(c for c in components if c["props"].get("value")=="Apply JSON to controls")
     stop_conversion=next(c for c in components if c["props"].get("elem_id")=="stop-scenario-conversion")
+    workspace_context=next(c for c in components if c["props"].get("value","").startswith("### Scenario workspace"))
+    settings_context=next(c for c in components if str(c["props"].get("value","" )).startswith("No saved run is selected"))
     save_help=next(c for c in components if isinstance(c["props"].get("value"),str)
                    and c["props"]["value"].startswith("Save the current settings"))
     assert toggle["props"]["value"] is True
@@ -68,18 +70,19 @@ def test_gradio_controls():
     assert any(d.get("inputs")==[toggle["id"]] and d.get("outputs")==[panel["id"]] for d in cfg["dependencies"])
     preset_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[profile["id"]])
     assert (profile["id"],"select") in preset_event.get("targets",[])
-    assert len(preset_event.get("outputs",[]))==28
+    assert len(preset_event.get("outputs",[]))==31
     assert provider["id"] not in preset_event.get("outputs",[])
     assert run["id"] in preset_event.get("outputs",[])
     assert any(scenario_json["id"] in d.get("outputs",[]) for d in cfg["dependencies"])
     conversion_status=next(c for c in components if c["props"].get("value")=="Conversion status appears here.")
-    convert_event=next(d for d in cfg["dependencies"] if scenario_json["id"] in d.get("outputs",[]))
+    convert_button=next(c for c in components if c["props"].get("value")=="Convert text to scenario JSON")
+    convert_event=next(d for d in cfg["dependencies"] if (convert_button["id"],"click") in d.get("targets",[]))
     assert convert_event.get("queue") is not False
     assert conversion_status["id"] in convert_event.get("outputs",[])
     assert run["id"] in convert_event.get("outputs",[])
     assert apply_scenario["id"] in convert_event.get("outputs",[])
-    stop_event=next(d for d in cfg["dependencies"] if d.get("cancels"))
-    assert (stop_conversion["id"],"click") in stop_event.get("targets",[])
+    stop_event=next(d for d in cfg["dependencies"]
+                    if (stop_conversion["id"],"click") in d.get("targets",[]) and d.get("cancels"))
     assert convert_event["id"] in stop_event.get("cancels",[])
     stop_feedback_event=next(d for d in cfg["dependencies"]
                              if (stop_conversion["id"],"click") in d.get("targets",[])
@@ -94,8 +97,8 @@ def test_gradio_controls():
     assert any(c["props"].get("label")=="Scenario field guide" for c in components)
     assert chat["props"]["type"]=="messages"
     assert provider["props"]["value"] in [choice[1] for choice in provider["props"]["choices"]]
-    assert any((save_scenario["id"],"click") in d.get("targets",[]) and len(d.get("outputs",[]))==5
-               for d in cfg["dependencies"])
+    assert any((save_scenario["id"],"click") in d.get("targets",[]) and len(d.get("outputs",[]))==12
+               for d in cfg["dependencies"] if d.get("api_name")=="save_dashboard_scenario")
     assert any((run["id"],"click") in d.get("targets",[]) for d in cfg["dependencies"])
     assert any((scenario_json["id"],"change") in d.get("targets",[]) and run["id"] in d.get("outputs",[])
                for d in cfg["dependencies"])
@@ -116,6 +119,11 @@ def test_gradio_controls():
     assert prediction_feedback["id"] in prediction_step.get("outputs",[])
     assert optimize_step.get("api_name")=="optimize" and run_picker["id"] in optimize_step.get("outputs",[])
     assert delete_picker["id"] in optimize_step.get("outputs",[])
+    workspace_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[run_picker["id"]])
+    assert workspace_event.get("api_name")=="load_run_workspace" and len(workspace_event["outputs"])==54
+    for component_id in (workspace_context["id"],settings_context["id"],report_view["id"],
+                         scenario_view["id"],log_view["id"]):
+        assert component_id in workspace_event["outputs"]
     plot_picker=next(c for c in components if c["props"].get("label")=="Select plot")
     plot_event=next(d for d in cfg["dependencies"] if (plot_picker["id"],"input") in d.get("targets",[]))
     assert "window.open" in plot_event.get("js","")
@@ -214,6 +222,26 @@ def test_dashboard_preset_can_be_saved_before_scenario_apply(monkeypatch):
     assert timestamped_name in result[1]
     assert result[2]["interactive"] is False
     assert result[4]=="scenario_1"
+    assert result[5]=="" and result[6] is False
+    assert result[11]["value"] is None
+
+
+def test_selecting_scenario_preset_clears_previous_conversion_draft(monkeypatch):
+    from Frontend import callbacks
+    from Backend.schemas import Scenario
+
+    scenario=Scenario(request="Weather note")
+    monkeypatch.setattr(callbacks,"load_scenario_profile",lambda name:{
+        "scenario":scenario,
+        "input_data":{"demand":[{"origin":"ORD","destination":"ATL","passengers":8}],
+                      "flights":[{"origin":"ORD","destination":"ATL","capacity":10,"cost":100,"hours":2,"risk":.2}]},
+    })
+    monkeypatch.setattr(callbacks,"latest_run_for_scenario",lambda name:None)
+    values=callbacks.load_scenario_preset("weather preset")
+    assert len(values)==31
+    assert values[-3]==""
+    assert "fresh JSON draft" in values[-2]
+    assert values[-1]["value"] is None
 
 def test_dashboard_preset_validation_is_inline_and_provider_optional(monkeypatch):
     from Frontend import callbacks
@@ -236,6 +264,54 @@ def test_dashboard_preset_validation_is_inline_and_provider_optional(monkeypatch
     assert len(called)==1
     assert called[0][1].llm_provider=="none"
     assert f"Saved `Scenarios/{timestamped_name}.json`" in saved[1]
+
+
+def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkeypatch):
+    import json
+    import pandas as pd
+    import gradio as gr
+    from Frontend import callbacks
+    from Backend.schemas import Scenario
+
+    scenario=Scenario(request="Run specific scenario",demand_factor=1.25,weekend=True,weather=.8,
+                      llm_provider="none")
+    allocations=pd.DataFrame([{
+        "Origin":"ORD","Destination":"ATL","Path":"ORD → ATL","Passengers":8,
+        "Cost/person":100.0,"Hours/person":2.0,"Expected delayed legs/person":.2,
+    }])
+    report={
+        "final_report":"### Validated saved result",
+        "plan":"Saved run plan",
+        "execution_log":["Saved agent event"],
+        "solution":{"status":"OPTIMAL"},
+        "validation":{"valid":True,"served":8,"demand":8,"total_cost":800,
+                      "mean_hours":2.0,"capacity":[]},
+    }
+    snapshot={"scenario":scenario.model_dump(mode="json"),"input_data":{
+        "demand":[{"origin":"ORD","destination":"ATL","passengers":8}],
+        "flights":[{"origin":"ORD","destination":"ATL","capacity":10,"cost":100,"hours":2,"risk":.2}],
+    }}
+    details=("Run summary",allocations,json.dumps(report),json.dumps(snapshot),"Saved agent event\n",
+             ["/tmp/route_allocations.csv","/tmp/routing_report.json","/tmp/plots.zip",
+              "/tmp/execution.log","/tmp/scenario.json"],
+             gr.update(choices=["01_network.html"],value="01_network.html"),"/tmp/01_network.html")
+    monkeypatch.setattr(callbacks,"load_run_details",lambda run_id: details)
+
+    values=callbacks.load_run_workspace("run-id")
+    assert len(values)==54
+    assert "run-id" in values[0]
+    assert values[1]=="### Validated saved result"
+    assert values[3]=="Saved run plan" and values[4]=="Saved agent event"
+    assert values[15]=="Run specific scenario"
+    assert values[25]==1.25
+    assert values[33].iloc[0].passengers==8
+    assert values[34].iloc[0].origin=="ORD"
+    assert values[35]==""
+    assert values[36] is False
+    assert values[40]["interactive"] is False
+    assert values[45]=="Run summary"
+    assert json.loads(values[47])==report
+    assert values[53].startswith("### Active run settings")
 
 def test_callback_and_exports():
     _,flights,demand=load_inputs()

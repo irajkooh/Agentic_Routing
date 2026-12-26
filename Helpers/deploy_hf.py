@@ -5,6 +5,7 @@ import tempfile
 from pathlib import Path
 import shutil
 from huggingface_hub import HfApi
+from huggingface_hub.utils import HfHubHTTPError
 
 def main():
     token=os.environ["HF_TOKEN"]
@@ -29,6 +30,15 @@ def main():
         api.upload_folder(repo_id=repo_id,repo_type="space",
                           folder_path=stage,commit_message="Deploy tested Agentic_Routing source",
                           delete_patterns=["Outputs/**"])
-        api.restart_space(repo_id=repo_id)
+        try:
+            api.restart_space(repo_id=repo_id)
+        except HfHubHTTPError as exc:
+            if "cpu-basic quota limit" not in str(exc).casefold():
+                raise
+            print(
+                "Source uploaded successfully, but Hugging Face could not restart the Space: "
+                "the account has reached its CPU Basic quota. Pause another CPU Basic Space "
+                "or upgrade the plan, then restart Agentic_Routing from Hugging Face."
+            )
 if __name__=="__main__":
     main()

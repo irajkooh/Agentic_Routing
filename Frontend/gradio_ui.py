@@ -9,6 +9,7 @@ from Frontend.callbacks import (
     convert_request_to_scenario_json,
     invalidate_scenario_conversion,
     load_scenario_preset,
+    load_run_workspace,
     require_scenario_apply,
     save_dashboard_scenario,
     stop_scenario_conversion,
@@ -47,7 +48,7 @@ def create_ui():
     demand=pd.DataFrame(baseline_profile["input_data"]["demand"],columns=["origin","destination","passengers"])
     flights=pd.DataFrame(baseline_profile["input_data"]["flights"],columns=["origin","destination","capacity","cost","hours","risk"])
     run_choices=list_saved_runs()
-    selected_run=run_choices[0] if run_choices else None
+    selected_run=None
     initial_run=load_run_details(selected_run)
     css=Path(__file__).with_name("styles.css").read_text(encoding="utf-8")
     theme=gr.themes.Soft(primary_hue="teal",secondary_hue="blue")
@@ -58,6 +59,7 @@ def create_ui():
             reset=gr.Button("Reset input tables",scale=1)
         run_readiness=gr.Markdown("🔒 **Not ready:** convert the planning note, review the JSON, then apply it.")
         prediction_feedback=gr.Markdown("Click **Optimize routing** to see the prediction decision before optimization starts.")
+        workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
         report=gr.Markdown("Set objectives and run the optimizer. All flight records are synthetic.")
         conversion_ready=gr.State(False)
         with gr.Tabs(elem_id="main-tabs"):
@@ -202,6 +204,7 @@ def create_ui():
                     time_limit=gr.Slider(1,60,value=baseline.time_limit,step=1,label="Solver time limit (s)")
             with gr.Tab("Settings"):
                 gr.Markdown("### Deployed model performance")
+                settings_context=gr.Markdown("No saved run is selected. Model artifacts are ready for the next optimization.")
                 gr.Dataframe(
                     headers=["Model","Algorithm","Release","Train rows","Test rows","Held-out metrics","Artifact status"],
                     value=model_inventory(), interactive=False, label="Synthetic model release"
@@ -217,17 +220,28 @@ def create_ui():
                  run_select,delete_selection]
         profile_controls=[request,cost,time,risk,spare,max_stops,max_hours,connection,closed,cap_factor,
                           demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit]
-        profile.select(load_scenario_preset,inputs=profile,
-                       outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,conversion_ready,run_readiness,prediction_mode_status,prediction_feedback,apply_scenario],queue=False)
-        save_scenario.click(save_dashboard_scenario,
-            inputs=[new_scenario_name,request,cost,time,risk,spare,max_stops,max_hours,connection,
-                    closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,
-                    fuel,time_limit,provider,demand_input,flight_input,conversion_ready],
-            outputs=[profile,scenario_save_status,run,save_scenario,new_scenario_name],queue=False)
+        workspace_outputs=[workspace_context,report,metrics,plan,log,routes,graph,caps,validation,
+                           csv_export,json_export,plots_export,log_export,scenario_export,profile,
+                           *profile_controls,demand_input,flight_input,scenario_json,conversion_ready,
+                           conversion_status,run_readiness,scenario_apply_status,run,save_scenario,
+                           apply_scenario,prediction_mode_status,prediction_feedback,run_summary,
+                           run_routes,run_report,run_scenario,run_log,run_files,run_plot_select,
+                           run_plot_file,settings_context]
         conversion_event=convert_scenario.click(convert_request_to_scenario_json,
             inputs=[request,cost,time,risk,spare,max_stops,max_hours,connection,closed,cap_factor,
                     demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit,provider,flight_input],
             outputs=[scenario_json,conversion_ready,conversion_status,run,run_readiness,apply_scenario])
+        profile.select(load_scenario_preset,inputs=profile,
+                       outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,
+                                conversion_ready,run_readiness,prediction_mode_status,prediction_feedback,apply_scenario,
+                                scenario_json,conversion_status,run_select],queue=False,cancels=[conversion_event])
+        save_scenario.click(save_dashboard_scenario,
+            inputs=[new_scenario_name,request,cost,time,risk,spare,max_stops,max_hours,connection,
+                    closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,
+                    fuel,time_limit,provider,demand_input,flight_input,conversion_ready],
+            outputs=[profile,scenario_save_status,run,save_scenario,new_scenario_name,scenario_json,
+                     conversion_ready,conversion_status,scenario_apply_status,run_readiness,apply_scenario,run_select],
+            queue=False,cancels=[conversion_event])
         stop_conversion.click(stop_scenario_conversion,
             outputs=[scenario_json,conversion_ready,conversion_status,run,run_readiness,apply_scenario],
             cancels=[conversion_event],queue=False)
@@ -241,11 +255,12 @@ def create_ui():
             inputs=[weekend,weather,congestion,fuel],
             outputs=[predictions,prediction_mode_status,prediction_feedback],queue=False)
         request.input(invalidate_scenario_conversion,
-            outputs=[run,save_scenario,scenario_apply_status,run_readiness,apply_scenario,conversion_ready],queue=False)
+            outputs=[run,save_scenario,scenario_apply_status,run_readiness,apply_scenario,conversion_ready,
+                     scenario_json,conversion_status],queue=False,cancels=[conversion_event])
         scenario_json.change(require_scenario_apply,inputs=conversion_ready,
-            outputs=[run,save_scenario,scenario_apply_status,run_readiness,apply_scenario],queue=False)
-        run_select.change(load_run_details,inputs=run_select,
-            outputs=[run_summary,run_routes,run_report,run_scenario,run_log,run_files,run_plot_select,run_plot_file],queue=False)
+            outputs=[run,save_scenario,scenario_apply_status,run_readiness,apply_scenario],
+            queue=False,cancels=[conversion_event])
+        run_select.change(load_run_workspace,inputs=run_select,outputs=workspace_outputs,queue=False)
         plot_root_js=json.dumps(str(OPTIMIZED_RUNS_ROOT.resolve()))
         open_plot_js=f"""(runId, plotName) => {{
             const plotRoot = {plot_root_js};

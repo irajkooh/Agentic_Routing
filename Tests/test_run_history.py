@@ -45,6 +45,25 @@ def test_run_history_lists_and_loads_timestamped_artifacts(tmp_path,monkeypatch)
         run_history.load_run_plot(run_id,"plots.zip")
 
 
+def test_latest_run_for_scenario_requires_current_preset_to_match_saved_snapshot(tmp_path,monkeypatch):
+    from Helpers import scenario_profiles
+    from Backend.schemas import Scenario
+
+    run_id="20261224T180000Z-optimization-scenario0001"
+    _write_run(tmp_path,run_id)
+    snapshot_path=tmp_path/run_id/"scenario.json"
+    snapshot=json.loads(snapshot_path.read_text())
+    snapshot["scenario"]=Scenario(request="Example").model_dump(mode="json")
+    snapshot["scenario_profile"]={"name":"weather preset","matches_preset":True}
+    snapshot_path.write_text(json.dumps(snapshot))
+    monkeypatch.setattr(run_history,"OPTIMIZED_RUNS_ROOT",tmp_path)
+    profile={"scenario":Scenario(request="Example"),"input_data":{"flights":[],"demand":[]}}
+    monkeypatch.setattr(scenario_profiles,"load_scenario_profile",lambda name:profile)
+    assert run_history.latest_run_for_scenario("weather preset")==run_id
+    profile["scenario"]=Scenario(request="Changed after this run")
+    assert run_history.latest_run_for_scenario("weather preset") is None
+
+
 def test_run_history_summary_explains_when_synthetic_predictions_were_used(tmp_path,monkeypatch):
     run_id="20261224T180000Z-optimization-predict0001"
     _write_run(tmp_path,run_id)

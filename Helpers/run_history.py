@@ -34,6 +34,34 @@ def list_saved_runs():
     )
 
 
+def latest_run_for_scenario(scenario_name):
+    """Return the newest saved run made from an unchanged named preset."""
+    if not isinstance(scenario_name, str) or not scenario_name:
+        return None
+    try:
+        from Helpers.scenario_profiles import load_scenario_profile
+        current=load_scenario_profile(scenario_name)
+    except (ValueError, OSError):
+        return None
+    current_scenario=current["scenario"].model_dump(mode="json",exclude={"llm_provider"})
+    current_inputs=current["input_data"]
+    for run_id in list_saved_runs():
+        try:
+            snapshot = json.loads((OPTIMIZED_RUNS_ROOT / run_id / "scenario.json").read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        profile = snapshot.get("scenario_profile", {})
+        saved_scenario=snapshot.get("scenario",{})
+        saved_scenario.pop("llm_provider",None)
+        saved_inputs=snapshot.get("input_data",{})
+        if (profile.get("name") == scenario_name and profile.get("matches_preset") is True
+                and saved_scenario==current_scenario
+                and saved_inputs.get("flights")==current_inputs.get("flights")
+                and saved_inputs.get("demand")==current_inputs.get("demand")):
+            return run_id
+    return None
+
+
 def _run_directory(run_id):
     if not isinstance(run_id, str) or not run_id or Path(run_id).name != run_id:
         raise ValueError("Choose a saved run from the list.")

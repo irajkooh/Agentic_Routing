@@ -9,7 +9,7 @@ from Agents.tools import solve_routing
 from Helpers.data_loader import load_inputs
 from Frontend.visualizations import network_plot,capacity_plot
 from Helpers.plot_manager import save_run_plots
-from Helpers.run_history import list_saved_runs
+from Helpers.run_history import list_saved_runs, load_run_details, latest_run_for_scenario
 from Helpers.scenario_profiles import (
     list_scenario_profiles,
     load_scenario_profile,
@@ -71,7 +71,13 @@ def require_scenario_apply(conversion_ready=False):
 
 def invalidate_scenario_conversion():
     """Require a fresh conversion after the user's planning note changes."""
-    return (*require_scenario_apply(False),False)
+    return (
+        gr.update(interactive=False),gr.update(interactive=True),
+        "Convert the planning note, review the JSON, then apply it before optimizing. Preset saving is available at any time.",
+        "🔒 **Not ready:** convert the planning note, review the JSON, then apply it.",
+        gr.update(interactive=False),False,"",
+        "Planning note changed. Convert it again to create a fresh JSON draft.",
+    )
 
 
 def convert_request_to_scenario_json(request,cost,time,risk,spare,max_stops,max_hours,connection,
@@ -236,6 +242,9 @@ def load_scenario_preset(name):
                 profile["scenario"].congestion,profile["scenario"].fuel_index,
             )[2],
             gr.update(interactive=False),
+            "",
+            "Preset selected. Convert its planning note to create a fresh JSON draft.",
+            gr.update(value=latest_run_for_scenario(name)),
         )
     except (ValueError,ValidationError,TypeError,KeyError) as exc:
         raise gr.Error(str(exc)[:600]) from exc
@@ -261,8 +270,13 @@ def save_dashboard_scenario(name,request,cost,time,risk,spare,max_stops,max_hour
         saved_name=save_scenario_profile(name,scenario,flights.to_dict("records"),demand.to_dict("records"))
         return (
             gr.update(choices=list_scenario_profiles(),value=saved_name),
-            f"Saved `Scenarios/{saved_name}.json`. It is now selected as the active preset.",
-            gr.update(interactive=conversion_ready is True),gr.update(interactive=True),name,
+            f"Saved `Scenarios/{saved_name}.json`. It is selected; the previous JSON draft was cleared.",
+            gr.update(interactive=False),gr.update(interactive=True),name,
+            "",False,
+            "New preset selected. Convert its planning note to create a fresh JSON draft.",
+            "Preset selected. Convert its planning note, review the JSON, and apply it before optimizing.",
+            "🔒 **Not ready:** convert the new preset's planning note, review the JSON, then apply it.",
+            gr.update(interactive=False),gr.update(value=None),
         )
     except (ValueError,ValidationError,TypeError,KeyError,AttributeError,OSError) as exc:
         return (
@@ -270,7 +284,83 @@ def save_dashboard_scenario(name,request,cost,time,risk,spare,max_stops,max_hour
             f"Could not save this preset: {str(exc)[:500]} Check the name, scenario settings, and Inputs tables, then try again.",
             gr.update(interactive=conversion_ready is True),gr.update(interactive=True),
             name if isinstance(name,str) else "",
+            gr.update(),gr.update(),gr.update(),gr.update(),gr.update(),gr.update(),gr.update(),
         )
+
+
+def load_run_workspace(run_id):
+    """Load one saved run consistently into every tab that displays its data."""
+    if not run_id:
+        return (
+            "### Scenario workspace\nNo saved run is linked to the selected preset yet. Optimize it to create a run.",
+            "### No saved run selected", "Select a saved run to view its results.", "", "",
+        pd.DataFrame(columns=ROUTE_COLUMNS),gr.update(),gr.update(),{},
+        None,None,None,None,None,
+        gr.update(),*([gr.update() for _ in range(18)]),
+        gr.update(),gr.update(),"",False,
+        "Select a saved run to view its saved scenario JSON.",
+        "🔒 **Not ready:** convert the planning note, review the JSON, then apply it.",
+        "No saved run snapshot is applied.",
+        gr.update(interactive=False),gr.update(interactive=True),gr.update(interactive=False),
+        gr.update(),"Click **Optimize routing** to see the prediction decision before optimization starts.",
+            "No saved run selected.",pd.DataFrame(columns=ROUTE_COLUMNS),"{}","{}","",[],
+            gr.update(choices=[],value=None),None,
+            "No run selected. Model artifacts are ready for the next optimization.",
+        )
+
+    details=load_run_details(run_id)
+    report_data=json.loads(details[2])
+    snapshot=json.loads(details[3])
+    scenario=Scenario.model_validate(snapshot["scenario"])
+    input_data=snapshot.get("input_data",{})
+    demand=pd.DataFrame(input_data.get("demand",[]),columns=["origin","destination","passengers"])
+    flights=pd.DataFrame(input_data.get("flights",[]),columns=["origin","destination","capacity","cost","hours","risk"])
+    validation=report_data.get("validation",{})
+    solution=report_data.get("solution",{})
+    airport_data,_,_=load_inputs()
+    loads={row["flight"]:row["used"] for row in validation.get("capacity",[])}
+    plan=report_data.get("plan","")
+    if not isinstance(plan,str):
+        plan=json.dumps(plan,ensure_ascii=False,indent=2)
+    events=report_data.get("execution_log",[])
+    log="\n".join(events) if isinstance(events,list) else str(events)
+    file_by_name={Path(path).name:path for path in details[5]}
+    _, prediction_status, prediction_feedback = automatic_prediction_mode(
+        scenario.weekend,scenario.weather,scenario.congestion,scenario.fuel_index
+    )
+    context=(f"### Selected run: `{run_id}`\n"
+             f"Loaded its saved scenario, input tables, solver results, agent plan, logs, and plots into the workspace. "
+             f"Synthetic predictions were **{'used' if scenario.use_predictions else 'not used'}**.")
+    settings_context=(f"### Active run settings\nRun `{run_id}` · provider `{scenario.llm_provider}` · "
+                      f"predictions **{'ON' if scenario.use_predictions else 'OFF'}** · "
+                      f"solver status **{solution.get('status','UNKNOWN')}**. "
+                      "Model release information below is the deployed inventory.")
+    saved_profile=snapshot.get("scenario_profile",{})
+    profile_name=saved_profile.get("name")
+    if not saved_profile.get("matches_preset") or latest_run_for_scenario(profile_name)!=run_id:
+        profile_name=None
+    # The ordering matches `workspace_outputs` in Frontend.gradio_ui.
+    return (
+        context,
+        report_data.get("final_report",""),
+        (f"### {validation.get('served',0):,} / {validation.get('demand',0):,} served  ·  "
+         f"${validation.get('total_cost',0):,.0f} total cost  ·  "
+         f"{validation.get('mean_hours',0):.2f} h mean journey" if validation.get("valid")
+         else "### No validated allocation released"),
+        plan,log,details[1],network_plot(airport_data,flights.to_dict("records"),loads),
+        capacity_plot(validation.get("capacity",[])),validation,
+        file_by_name.get("route_allocations.csv"),file_by_name.get("routing_report.json"),
+        file_by_name.get("plots.zip"),file_by_name.get("execution.log"),file_by_name.get("scenario.json"),
+        gr.update(value=profile_name),*scenario_to_control_values(scenario)[:-1],
+        demand,flights,"",False,
+        "Loaded the selected run's scenario snapshot. Convert and apply a fresh draft before optimizing again.",
+        "🔒 **Not ready:** review a fresh conversion and apply it before optimizing.",
+        "Viewing the selected run snapshot. Convert and apply a fresh draft before optimizing again.",
+        gr.update(interactive=False),gr.update(interactive=True),gr.update(interactive=False),
+        prediction_status,prediction_feedback,
+        details[0],details[1],details[2],details[3],details[4],details[5],details[6],details[7],
+        settings_context,
+    )
 
 def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,connection,
                 closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit,provider,
