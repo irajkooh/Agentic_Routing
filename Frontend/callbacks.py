@@ -58,19 +58,20 @@ def partial_service_guidance(scenario,solver_status):
     )
 
 
-def require_scenario_apply():
+def require_scenario_apply(conversion_ready=False):
     """Gate optimization while a text/JSON draft is unapplied."""
     return (
         gr.update(interactive=False),
         gr.update(interactive=True),
         "Convert the planning note, review the JSON, then apply it before optimizing. Preset saving is available at any time.",
         "🔒 **Not ready:** convert the planning note, review the JSON, then apply it.",
+        gr.update(interactive=conversion_ready is True),
     )
 
 
 def invalidate_scenario_conversion():
     """Require a fresh conversion after the user's planning note changes."""
-    return (*require_scenario_apply(),False)
+    return (*require_scenario_apply(False),False)
 
 
 def convert_request_to_scenario_json(request,cost,time,risk,spare,max_stops,max_hours,connection,
@@ -96,6 +97,7 @@ def convert_request_to_scenario_json(request,cost,time,risk,spare,max_stops,max_
             "✅ Conversion complete. Review the JSON, then click **Apply JSON to controls**.",
             gr.update(interactive=False),
             "🔒 **Not ready:** review the converted JSON and apply it before optimizing.",
+            gr.update(interactive=True),
         )
     except (ValueError,ValidationError,TypeError,KeyError) as exc:
         detail=str(exc).replace("\n"," ")[:600]
@@ -104,7 +106,41 @@ def convert_request_to_scenario_json(request,cost,time,risk,spare,max_stops,max_
             f"⚠️ **Conversion did not complete:** {detail}",
             gr.update(interactive=False),
             "🔒 **Not ready:** conversion did not complete. Retry or choose another configured provider.",
+            gr.update(interactive=False),
         )
+
+
+def stop_scenario_conversion():
+    """Show a clean cancelled state after the UI stops a conversion request."""
+    return (
+        "",False,
+        "⏹️ Conversion stopped. You can edit the planning note and try again.",
+        gr.update(interactive=False),
+        "🔒 **Not ready:** conversion was stopped. Retry, review the JSON, then apply it before optimizing.",
+        gr.update(interactive=False),
+    )
+
+
+def _scenario_apply_error(message, conversion_ready):
+    """Return an inline error state without raising a Gradio server traceback."""
+    detail = str(message).replace("\n", " ")[:600]
+    if conversion_ready:
+        status = f"⚠️ **Could not apply the scenario JSON:** {detail}"
+        readiness = "🔒 **Not ready:** fix the JSON, apply it, then optimize."
+    else:
+        status = f"⚠️ **Scenario JSON not applied:** {detail}"
+        readiness = "🔒 **Not ready:** convert the planning note, review the JSON, then apply it."
+    return (
+        *[gr.update() for _ in range(20)],
+        status,
+        gr.update(interactive=False),
+        gr.update(interactive=True),
+        conversion_ready is True,
+        readiness,
+        gr.update(),
+        gr.update(),
+        gr.update(interactive=conversion_ready is True),
+    )
 
 
 def apply_scenario_json(json_text,demand_data=None,flight_data=None,conversion_ready=False):
@@ -170,9 +206,10 @@ def apply_scenario_json(json_text,demand_data=None,flight_data=None,conversion_r
             "✅ **Ready to optimize.** The reviewed scenario has been applied.",
             automatic_prediction_mode(scenario.weekend,scenario.weather,scenario.congestion,scenario.fuel_index)[1],
             automatic_prediction_mode(scenario.weekend,scenario.weather,scenario.congestion,scenario.fuel_index)[2],
+            gr.update(interactive=True),
         )
     except (ValueError,ValidationError,TypeError,json.JSONDecodeError) as exc:
-        raise gr.Error(str(exc)[:600]) from exc
+        return _scenario_apply_error(exc, conversion_ready is True)
 
 
 def load_scenario_preset(name):
@@ -198,6 +235,7 @@ def load_scenario_preset(name):
                 profile["scenario"].weekend,profile["scenario"].weather,
                 profile["scenario"].congestion,profile["scenario"].fuel_index,
             )[2],
+            gr.update(interactive=False),
         )
     except (ValueError,ValidationError,TypeError,KeyError) as exc:
         raise gr.Error(str(exc)[:600]) from exc

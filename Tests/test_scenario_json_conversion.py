@@ -218,23 +218,23 @@ def test_scenario_conversion_preserves_fields_the_user_did_not_mention(monkeypat
 def test_edited_scenario_json_applies_validated_values_to_controls():
     scenario = Scenario(request="High demand", demand_factor=1.2, weekend=True, time_limit=22)
     controls = apply_scenario_json(scenario.model_dump_json(),conversion_ready=True)
-    assert len(controls) == 27
+    assert len(controls) == 28
     assert controls[0] == "High demand"
     assert controls[10] == 1.2
     assert controls[12] is True
     assert controls[13] is True
     assert controls[17] == 22
-    assert "Ready to optimize" in controls[-3]
-    assert "Prediction mode: ON" in controls[-2]
-    assert "Prediction decision: ON" in controls[-1]
+    assert "Ready to optimize" in controls[24]
+    assert "Prediction mode: ON" in controls[25]
+    assert "Prediction decision: ON" in controls[26]
 
 
 def test_apply_automatically_disables_predictions_for_neutral_model_inputs():
     scenario=Scenario(request="Use table values",use_predictions=True)
     controls=apply_scenario_json(scenario.model_dump_json(),conversion_ready=True)
     assert controls[12] is False
-    assert "Prediction mode: OFF" in controls[-2]
-    assert "Prediction decision: OFF" in controls[-1]
+    assert "Prediction mode: OFF" in controls[25]
+    assert "Prediction decision: OFF" in controls[26]
 
 
 def test_scenario_draft_applies_flight_removals_and_surfaces_warnings():
@@ -248,7 +248,7 @@ def test_scenario_draft_applies_flight_removals_and_surfaces_warnings():
         "warnings": ["Weather severity affects predicted risk across the whole network."],
     }
     values = apply_scenario_json(json.dumps(draft),demand,flights,True)
-    assert len(values)==27
+    assert len(values)==28
     assert len(values[19])==len(flights)-1
     assert not ((values[19].origin=="ORD")&(values[19].destination=="ATL")).any()
     assert len(values[18])==len(demand)
@@ -257,11 +257,16 @@ def test_scenario_draft_applies_flight_removals_and_surfaces_warnings():
 
 
 def test_apply_empty_scenario_json_has_actionable_message():
-    with pytest.raises(Exception, match="Scenario JSON is empty"):
-        apply_scenario_json("  ")
+    controls=apply_scenario_json("  ")
+    assert len(controls)==28
+    assert "Scenario JSON is empty" in controls[20]
+    assert controls[21]["interactive"] is False
+    assert controls[27]["interactive"] is False
 
 
 def test_apply_rejects_json_until_convert_has_run():
     scenario=Scenario(request="Ready")
-    with pytest.raises(Exception,match="Click Convert text to scenario JSON first"):
-        apply_scenario_json(scenario.model_dump_json(),conversion_ready=False)
+    controls=apply_scenario_json(scenario.model_dump_json(),conversion_ready=False)
+    assert "Click Convert text to scenario JSON first" in controls[20]
+    assert controls[21]["interactive"] is False
+    assert controls[27]["interactive"] is False

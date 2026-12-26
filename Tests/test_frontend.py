@@ -39,6 +39,8 @@ def test_gradio_controls():
     log_view=next(c for c in components if c["props"].get("elem_id")=="run-log-view")
     provider=next(c for c in components if c["props"].get("label","").startswith("LLM provider"))
     save_scenario=next(c for c in components if c["props"].get("elem_id")=="save-scenario-button")
+    apply_scenario=next(c for c in components if c["props"].get("value")=="Apply JSON to controls")
+    stop_conversion=next(c for c in components if c["props"].get("elem_id")=="stop-scenario-conversion")
     save_help=next(c for c in components if isinstance(c["props"].get("value"),str)
                    and c["props"]["value"].startswith("Save the current settings"))
     assert toggle["props"]["value"] is True
@@ -61,22 +63,33 @@ def test_gradio_controls():
     assert run["props"]["interactive"] is False
     assert "Save the current settings and Inputs tables at any time" in save_help["props"]["value"]
     assert save_scenario["props"]["interactive"] is True
+    assert apply_scenario["props"]["interactive"] is False
     assert "date/time and UTC offset" in save_help["props"]["value"]
     assert any(d.get("inputs")==[toggle["id"]] and d.get("outputs")==[panel["id"]] for d in cfg["dependencies"])
     preset_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[profile["id"]])
     assert (profile["id"],"select") in preset_event.get("targets",[])
-    assert len(preset_event.get("outputs",[]))==27
+    assert len(preset_event.get("outputs",[]))==28
     assert provider["id"] not in preset_event.get("outputs",[])
     assert run["id"] in preset_event.get("outputs",[])
     assert any(scenario_json["id"] in d.get("outputs",[]) for d in cfg["dependencies"])
     conversion_status=next(c for c in components if c["props"].get("value")=="Conversion status appears here.")
     convert_event=next(d for d in cfg["dependencies"] if scenario_json["id"] in d.get("outputs",[]))
+    assert convert_event.get("queue") is not False
     assert conversion_status["id"] in convert_event.get("outputs",[])
     assert run["id"] in convert_event.get("outputs",[])
+    assert apply_scenario["id"] in convert_event.get("outputs",[])
+    stop_event=next(d for d in cfg["dependencies"] if d.get("cancels"))
+    assert (stop_conversion["id"],"click") in stop_event.get("targets",[])
+    assert convert_event["id"] in stop_event.get("cancels",[])
+    stop_feedback_event=next(d for d in cfg["dependencies"]
+                             if (stop_conversion["id"],"click") in d.get("targets",[])
+                             and d.get("outputs"))
+    assert conversion_status["id"] in stop_feedback_event.get("outputs",[])
     scenario_apply=next(d for d in cfg["dependencies"]
-                        if scenario_json["id"] in d.get("inputs",[]) and len(d.get("outputs",[]))==27)
+                        if scenario_json["id"] in d.get("inputs",[]) and len(d.get("outputs",[]))==28)
     assert provider["id"] not in scenario_apply.get("outputs",[])
     assert run["id"] in scenario_apply.get("outputs",[])
+    assert apply_scenario["id"] in scenario_apply.get("outputs",[])
     assert len([c for c in components if c["props"].get("elem_id","").startswith("system-faq-")])==10
     assert any(c["props"].get("label")=="Scenario field guide" for c in components)
     assert chat["props"]["type"]=="messages"
@@ -110,9 +123,10 @@ def test_gradio_controls():
 
 
 def test_pending_plain_language_scenario_disables_optimize_but_keeps_save_available():
-    run_update,save_update,message,readiness=require_scenario_apply()
+    run_update,save_update,message,readiness,apply_update=require_scenario_apply()
     assert run_update["interactive"] is False
     assert save_update["interactive"] is True
+    assert apply_update["interactive"] is False
     assert "Preset saving is available at any time" in message
     assert "Not ready" in readiness
 
@@ -155,6 +169,17 @@ def test_scenario_conversion_failure_is_shown_inline_and_keeps_optimize_disabled
     assert result[0]=="" and result[1] is False
     assert "Ollama timed out" in result[2]
     assert result[3]["interactive"] is False
+
+
+def test_stop_scenario_conversion_returns_recoverable_disabled_state():
+    from Frontend.callbacks import stop_scenario_conversion
+
+    result=stop_scenario_conversion()
+    assert result[1] is False
+    assert "Conversion stopped" in result[2]
+    assert result[3]["interactive"] is False
+    assert "conversion was stopped" in result[4]
+    assert result[5]["interactive"] is False
     assert "Not ready" in result[4]
 
 
