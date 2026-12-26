@@ -29,3 +29,9 @@ user message at runtime. Editable JSON scenario presets are stored in the projec
 folder. The Optimize tab loads and creates presets. A converted draft can update settings and remove
 named directed legs, with warnings shown before application. Effective scenario settings and input
 rows are saved in that optimization's `Optimized_Runs/<run-id>/scenario.json` file.
+
+The prediction mode is selected deterministically from the applied scenario, not by an LLM: it is
+enabled for weekend scenarios or when weather/congestion differs from `0.3` or fuel index differs
+from `1.0`. The Optimize tab shows the mode and reason immediately when optimization is clicked.
+Saved run summaries and logs record whether the synthetic model estimates or editable table values
+were used for demand, cost, and risk.

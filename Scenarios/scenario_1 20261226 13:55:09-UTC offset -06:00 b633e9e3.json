@@ -1,7 +1,10 @@
 {
-  "description": "User-created scenario: scenario dec24 1pm.",
+  "name": "scenario_1",
+  "description": "User-created scenario: scenario_1.",
+  "created_at_local": "2026-12-26T13:55:09-06:00",
+  "created_at_utc": "2026-12-26T19:55:09+00:00",
   "scenario": {
-    "request": "weather in atlanta is stormy causing delays, and no available flights from chicago to atlanta, and seatle airport closed from 10-12 am local time",
+    "request": "Minimize routing cost, travel time and delay risk.",
     "weights": [
       50.0,
       30.0,
@@ -65,8 +68,8 @@
       "range": "true or false."
     },
     "use_predictions": {
-      "meaning": "Use approved synthetic models for demand, cost and risk estimates.",
-      "range": "true or false."
+      "meaning": "Current mode indicator: true means the demand, cost and risk agents used synthetic model predictions; false means they used the editable table values. The app derives this from weekend, weather, congestion and fuel settings when the preset is loaded or applied.",
+      "range": "true when weekend is selected, weather or congestion differs from 0.3, or fuel_index differs from 1.0; otherwise false. Demand factor applies in either mode."
     },
     "weekend": {
       "meaning": "Weekend feature for predicted demand.",
@@ -240,9 +243,5 @@
         "passengers": 50
       }
     ]
-  },
-  "name": "Scenario Dec 24 1 PM",
-  "is_default": false,
-  "created_at_local": "2026-12-26T10:24:26-06:00",
-  "created_at_utc": "2026-12-26T16:24:26+00:00"
+  }
 }

@@ -1,5 +1,5 @@
 from Frontend.gradio_ui import create_ui
-from Frontend.callbacks import run_routing, require_scenario_apply, partial_service_guidance
+from Frontend.callbacks import run_routing, require_scenario_apply, partial_service_guidance, automatic_prediction_mode
 from Frontend.workflow_view import diagram_markup
 from Helpers.data_loader import load_inputs
 from Helpers.mermaid_utils import mermaid_source
@@ -65,12 +65,16 @@ def test_gradio_controls():
     assert any(d.get("inputs")==[toggle["id"]] and d.get("outputs")==[panel["id"]] for d in cfg["dependencies"])
     preset_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[profile["id"]])
     assert (profile["id"],"select") in preset_event.get("targets",[])
-    assert len(preset_event.get("outputs",[]))==25
+    assert len(preset_event.get("outputs",[]))==27
     assert provider["id"] not in preset_event.get("outputs",[])
     assert run["id"] in preset_event.get("outputs",[])
     assert any(scenario_json["id"] in d.get("outputs",[]) for d in cfg["dependencies"])
+    conversion_status=next(c for c in components if c["props"].get("value")=="Conversion status appears here.")
+    convert_event=next(d for d in cfg["dependencies"] if scenario_json["id"] in d.get("outputs",[]))
+    assert conversion_status["id"] in convert_event.get("outputs",[])
+    assert run["id"] in convert_event.get("outputs",[])
     scenario_apply=next(d for d in cfg["dependencies"]
-                        if scenario_json["id"] in d.get("inputs",[]) and len(d.get("outputs",[]))==25)
+                        if scenario_json["id"] in d.get("inputs",[]) and len(d.get("outputs",[]))==27)
     assert provider["id"] not in scenario_apply.get("outputs",[])
     assert run["id"] in scenario_apply.get("outputs",[])
     assert len([c for c in components if c["props"].get("elem_id","").startswith("system-faq-")])==10
@@ -92,8 +96,13 @@ def test_gradio_controls():
     assert any(c["props"].get("label")=="Runs to delete (select multiple)" for c in components)
     run_picker=next(c for c in components if c["props"].get("label")=="Saved optimization run")
     delete_picker=next(c for c in components if c["props"].get("label")=="Runs to delete (select multiple)")
-    assert any((run["id"],"click") in d.get("targets",[]) and run_picker["id"] in d.get("outputs",[])
-               and delete_picker["id"] in d.get("outputs",[]) for d in cfg["dependencies"])
+    prediction_feedback=next(c for c in components if str(c["props"].get("value","")).startswith(
+        "Click **Optimize routing** to see the prediction decision"))
+    prediction_step=next(d for d in cfg["dependencies"] if (run["id"],"click") in d.get("targets",[]))
+    optimize_step=next(d for d in cfg["dependencies"] if d.get("trigger_after")==prediction_step["id"])
+    assert prediction_feedback["id"] in prediction_step.get("outputs",[])
+    assert optimize_step.get("api_name")=="optimize" and run_picker["id"] in optimize_step.get("outputs",[])
+    assert delete_picker["id"] in optimize_step.get("outputs",[])
     plot_picker=next(c for c in components if c["props"].get("label")=="Select plot")
     plot_event=next(d for d in cfg["dependencies"] if (plot_picker["id"],"input") in d.get("targets",[]))
     assert "window.open" in plot_event.get("js","")
@@ -106,6 +115,47 @@ def test_pending_plain_language_scenario_disables_optimize_but_keeps_save_availa
     assert save_update["interactive"] is True
     assert "Preset saving is available at any time" in message
     assert "Not ready" in readiness
+
+
+@pytest.mark.parametrize("weekend,weather,congestion,fuel,expected", [
+    (False,.3,.3,1.0,False),
+    (True,.3,.3,1.0,True),
+    (False,.8,.3,1.0,True),
+    (False,.3,.1,1.0,True),
+    (False,.3,.3,1.2,True),
+])
+def test_prediction_mode_is_automatic_from_scenario_model_inputs(weekend,weather,congestion,fuel,expected):
+    toggle,message,notice=automatic_prediction_mode(weekend,weather,congestion,fuel)
+    assert toggle["value"] is expected
+    assert ("Prediction mode: ON" in message) is expected
+    assert ("Prediction decision: ON" in notice) is expected
+    if expected:
+        assert "synthetic models estimate demand, cost, and risk" in message
+    else:
+        assert "editable table values directly" in message
+        assert "demand multiplier still applies" in message
+
+
+def test_prediction_status_explains_which_scenario_setting_enabled_models():
+    _,message,notice=automatic_prediction_mode(False,.8,.3,1.0)
+    assert "weather severity is 0.8 (default 0.3)" in message
+    assert "Prediction decision: ON" in notice
+
+
+def test_scenario_conversion_failure_is_shown_inline_and_keeps_optimize_disabled(monkeypatch):
+    from Frontend import callbacks, settings
+    _,flights,_=load_inputs()
+    monkeypatch.setattr(settings,"allowed_providers",lambda:["none","ollama"])
+    monkeypatch.setattr(callbacks,"scenario_json_from_text",
+        lambda *args,**kwargs: (_ for _ in ()).throw(ValueError("Ollama timed out; check the model.")))
+    result=callbacks.convert_request_to_scenario_json(
+        "Weekend demand",50,30,20,0,1,12,1,"None",100,1,False,False,
+        False,.3,.3,1,15,"ollama",flights,
+    )
+    assert result[0]=="" and result[1] is False
+    assert "Ollama timed out" in result[2]
+    assert result[3]["interactive"] is False
+    assert "Not ready" in result[4]
 
 
 def test_optimize_callback_rejects_unapplied_scenario():
@@ -171,6 +221,7 @@ def test_callback_and_exports():
     assert Path(result[8]).parent == Path(result[9]).parent == Path(result[11]).parent
     assert Path(result[8]).parent.parent == ROOT/"Optimized_Runs"
     assert "Optimization:" in Path(result[11]).read_text()
+    assert "Prediction mode: OFF" in Path(result[11]).read_text()
     snapshot=json.loads(Path(result[12]).read_text())
     assert Path(result[12]).parent == Path(result[8]).parent
     assert Path(result[12]).name == "scenario.json"

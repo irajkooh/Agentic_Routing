@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from Backend.schemas import Scenario, parse_records
+from Backend.prediction_policy import should_use_predictions
 from Helpers.config import ROOT
 from Helpers.data_loader import load_inputs
 from Prompts import load_prompt
@@ -108,6 +109,10 @@ def save_scenario_profile(name, scenario, flights, demand):
 
 def scenario_to_control_values(scenario):
     """Return UI controls from a validated Scenario model."""
+    predictions = should_use_predictions(
+        weekend=scenario.weekend, weather=scenario.weather,
+        congestion=scenario.congestion, fuel_index=scenario.fuel_index,
+    )
     return (
         scenario.request,
         *scenario.weights,
@@ -119,7 +124,7 @@ def scenario_to_control_values(scenario):
         scenario.capacity_factor * 100,
         scenario.demand_factor,
         scenario.allow_partial,
-        scenario.use_predictions,
+        predictions,
         scenario.weekend,
         scenario.weather,
         scenario.congestion,

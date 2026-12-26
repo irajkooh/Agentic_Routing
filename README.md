@@ -65,6 +65,15 @@ The LLM does not calculate allocations or validation results.
 The graph assumes flight legs rather than actual flight-instance schedules, with a fixed connection time.
 It is not a booking, dispatch, air traffic control, or aircraft rotation system.
 
+### Automatic prediction mode
+Prediction mode is selected from the applied scenario. It turns on when `weekend` is true,
+`weather` or `congestion` differs from `0.3`, or `fuel_index` differs from `1.0`. Otherwise, the
+optimizer uses the editable table values directly. `demand_factor` applies in both modes. The
+prediction message appears immediately below **Optimize routing** when clicked, before the solver
+starts, and says why the mode is on or off. Each scenario JSON exposes the effective
+`scenario.use_predictions` value and explains it in `field_guide`; each saved run summarizes
+whether predictions were used, which data source supplied demand/cost/risk, and why.
+
 ### Editable scenario presets
 Edit a JSON preset before launching, or adjust the Optimize tab settings and Inputs tables and choose
 **Save current scenario as preset** to create a new one. Selecting a preset loads its settings and
@@ -81,6 +90,8 @@ draft is reviewed and applied. Saving the current settings and input tables as a
 available at any time. Every optimization, including one using a saved
 preset, requires this Convert → review → Apply sequence. Selecting a preset loads its data but
 does not enable optimization; convert its planning note, review the JSON, and apply it first.
+Ollama scenario conversion allows 180 seconds by default for a local model response. Set
+`OLLAMA_TIMEOUT_SECONDS` in `.env` if the selected local model needs more time.
 
 ### Model release and plots
 The Settings tab displays the shipped model versions and held-out metrics. See

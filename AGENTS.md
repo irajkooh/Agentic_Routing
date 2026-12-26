@@ -16,3 +16,9 @@ Save nine run-specific plots via Helpers.plot_manager under Optimized_Runs/<run-
 Do not commit generated Optimized_Runs/.
 Name each run with the machine's local timestamp and numeric UTC offset
 (YYYYMMDD HH:MM:SS-UTC offset ±HH:MM-optimization <suffix>); keep UTC creation metadata in the saved report.
+
+Prediction mode is derived from the applied scenario: enable it for weekend=true, weather or
+congestion not equal to 0.3, or fuel_index not equal to 1.0; otherwise use table estimates.
+Show the decision and reason immediately on Optimize click before invoking the solver. Record the
+effective mode in scenario snapshots, run summaries, and execution logs. Keep demand_factor active
+in both modes.

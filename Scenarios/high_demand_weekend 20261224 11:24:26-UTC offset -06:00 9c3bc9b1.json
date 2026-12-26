@@ -65,8 +65,8 @@
       "range": "true or false."
     },
     "use_predictions": {
-      "meaning": "Use approved synthetic models for demand, cost and risk estimates.",
-      "range": "true or false."
+      "meaning": "Current mode indicator: true means the demand, cost and risk agents used synthetic model predictions; false means they used the editable table values. The app derives this from weekend, weather, congestion and fuel settings when the preset is loaded or applied.",
+      "range": "true when weekend is selected, weather or congestion differs from 0.3, or fuel_index differs from 1.0; otherwise false. Demand factor applies in either mode."
     },
     "weekend": {
       "meaning": "Weekend feature for predicted demand.",

@@ -5,6 +5,7 @@ from pathlib import Path
 from Helpers.data_loader import load_inputs
 from Frontend.callbacks import (
     apply_scenario_json,
+    automatic_prediction_mode,
     convert_request_to_scenario_json,
     invalidate_scenario_conversion,
     load_scenario_preset,
@@ -55,6 +56,7 @@ def create_ui():
             run=gr.Button("Optimize routing",variant="primary",scale=2,interactive=False)
             reset=gr.Button("Reset input tables",scale=1)
         run_readiness=gr.Markdown("🔒 **Not ready:** convert the planning note, review the JSON, then apply it.")
+        prediction_feedback=gr.Markdown("Click **Optimize routing** to see the prediction decision before optimization starts.")
         report=gr.Markdown("Set objectives and run the optimizer. All flight records are synthetic.")
         conversion_ready=gr.State(False)
         with gr.Tabs(elem_id="main-tabs"):
@@ -79,6 +81,7 @@ def create_ui():
                 with gr.Row():
                     convert_scenario=gr.Button("Convert text to scenario JSON")
                     apply_scenario=gr.Button("Apply JSON to controls")
+                conversion_status=gr.Markdown("Conversion status appears here.")
                 scenario_json=gr.Textbox(label="Scenario JSON (editable before applying)",lines=14,
                                          interactive=True,elem_id="scenario-json-editor",
                                          placeholder="Convert scenario text or paste a validated Scenario JSON object here.")
@@ -91,7 +94,7 @@ def create_ui():
                     - **Capacity factor** is the fraction of original seats left available. **Reserve seats** are held back after that factor: usable seats = capacity × factor × (1 − reserve).
                     - **Maximum stops** counts intermediate airports (`0` means direct only); **maximum journey hours** is the route limit; **connection allowance** is added per transfer.
                     - **Close airport** removes every flight to and from that airport. **Allow partial service** authorizes serving fewer passengers only if full service is infeasible.
-                    - **Use synthetic predictions** replaces table estimates for demand, cost, and risk. Weekend, weather, congestion, and fuel settings feed those models.
+                    - **Prediction mode** turns on automatically when weekend, weather, congestion, or fuel settings differ from the neutral defaults. It replaces table estimates for demand, cost, and risk.
                     - **Solver time limit** is measured in seconds. A time-limited feasible solution may not be proven optimal.
 
                     The field-by-field ranges and examples are in `Scenarios/README.md`.
@@ -187,7 +190,8 @@ def create_ui():
                 demand_factor=gr.Slider(0,3,value=baseline.demand_factor,step=.05,label="Demand multiplier")
                 partial=gr.Checkbox(value=baseline.allow_partial,label="If full service is infeasible, explicitly authorize partial-service recovery")
                 gr.Markdown("### Synthetic predictive models")
-                predictions=gr.Checkbox(value=baseline.use_predictions,label="Use synthetic demand, risk and cost predictions (replaces table estimates)")
+                predictions=gr.Checkbox(value=baseline.use_predictions,label="Use synthetic demand, risk and cost predictions (automatic)",interactive=False)
+                prediction_mode_status=gr.Markdown()
                 weekend=gr.Checkbox(value=baseline.weekend,label="Weekend demand forecast")
                 with gr.Row():
                     weather=gr.Slider(0,1,value=baseline.weather,step=.05,label="Weather severity")
@@ -212,7 +216,7 @@ def create_ui():
         profile_controls=[request,cost,time,risk,spare,max_stops,max_hours,connection,closed,cap_factor,
                           demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit]
         profile.select(load_scenario_preset,inputs=profile,
-                       outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,conversion_ready,run_readiness],queue=False)
+                       outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,conversion_ready,run_readiness,prediction_mode_status,prediction_feedback],queue=False)
         save_scenario.click(save_dashboard_scenario,
             inputs=[new_scenario_name,request,cost,time,risk,spare,max_stops,max_hours,connection,
                     closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,
@@ -221,9 +225,16 @@ def create_ui():
         convert_scenario.click(convert_request_to_scenario_json,
             inputs=[request,cost,time,risk,spare,max_stops,max_hours,connection,closed,cap_factor,
                     demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit,provider,flight_input],
-            outputs=[scenario_json,conversion_ready],queue=False)
+            outputs=[scenario_json,conversion_ready,conversion_status,run,run_readiness],queue=False)
         apply_scenario.click(apply_scenario_json,inputs=[scenario_json,demand_input,flight_input,conversion_ready],
-            outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,conversion_ready,run_readiness],queue=False)
+            outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,conversion_ready,run_readiness,prediction_mode_status,prediction_feedback],queue=False)
+        for prediction_input in (weekend,weather,congestion,fuel):
+            prediction_input.change(automatic_prediction_mode,
+                inputs=[weekend,weather,congestion,fuel],
+                outputs=[predictions,prediction_mode_status,prediction_feedback],queue=False)
+        demo.load(automatic_prediction_mode,
+            inputs=[weekend,weather,congestion,fuel],
+            outputs=[predictions,prediction_mode_status,prediction_feedback],queue=False)
         request.input(invalidate_scenario_conversion,
             outputs=[run,save_scenario,scenario_apply_status,run_readiness,conversion_ready],queue=False)
         scenario_json.change(require_scenario_apply,outputs=[run,save_scenario,scenario_apply_status,run_readiness],queue=False)
@@ -266,6 +277,9 @@ def create_ui():
             return respond
         for faq,button in zip(FAQS,faq_buttons):
             button.click(faq_handler(faq["question"]),inputs=[chatbot,provider],outputs=chatbot,queue=False)
-        run.click(run_routing,inputs=inputs,outputs=outputs,concurrency_limit=2,api_name="optimize")
+        run.click(automatic_prediction_mode,
+            inputs=[weekend,weather,congestion,fuel],
+            outputs=[predictions,prediction_mode_status,prediction_feedback],queue=False
+        ).then(run_routing,inputs=inputs,outputs=outputs,concurrency_limit=2,api_name="optimize")
         reset.click(lambda:(demand.copy(),flights.copy()),outputs=[demand_input,flight_input],queue=False)
     return demo

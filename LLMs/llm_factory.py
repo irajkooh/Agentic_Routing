@@ -32,8 +32,43 @@ _FLIGHT_REMOVAL_REQUEST = re.compile(
 )
 
 
+def _ollama_timeout_seconds():
+    """Allow slower local models more time while keeping the setting bounded."""
+    try:
+        return min(600.0, max(5.0, float(os.getenv("OLLAMA_TIMEOUT_SECONDS", "180"))))
+    except (TypeError, ValueError):
+        return 180.0
+
+
 def _field_was_requested(request, field):
     return bool(re.search(_FIELD_REQUEST_PATTERNS[field], request, re.IGNORECASE))
+
+
+def _requested_directed_flights(request, valid_airports, available_flights, airport_catalog):
+    """Resolve explicit 'from X to Y' flight requests to codes without guessing."""
+    locations = {}
+    for code in valid_airports or []:
+        locations[str(code).casefold()] = str(code)
+    for row in airport_catalog or []:
+        code = str(row.get("code", "")).strip()
+        city = str(row.get("city", "")).strip()
+        if code and city:
+            locations[city.casefold()] = code
+    if not locations:
+        return []
+    choices = sorted(locations, key=len, reverse=True)
+    alternatives = "|".join(re.escape(value) for value in choices)
+    route_pattern = re.compile(
+        rf"\bfrom\s+(?P<origin>{alternatives})\s+to\s+(?P<destination>{alternatives})\b",
+        re.IGNORECASE,
+    )
+    pairs = []
+    for match in route_pattern.finditer(request):
+        pair = (locations[match.group("origin").casefold()],
+                locations[match.group("destination").casefold()])
+        if pair not in pairs:
+            pairs.append(pair)
+    return pairs
 
 def summarize_intent(request, provider):
     if not request.strip():
@@ -86,6 +121,7 @@ def convert_scenario_text(request, base_scenario, provider, valid_airports=None,
             ],
         }, indent=2)},
     ]
+    ollama_timeout = _ollama_timeout_seconds()
     try:
         if provider == "ollama":
             base_url = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -94,7 +130,7 @@ def convert_scenario_text(request, base_scenario, provider, valid_airports=None,
                 "stream": False,
                 "format": "json",
                 "messages": messages,
-            }, timeout=30)
+            }, timeout=ollama_timeout)
             response.raise_for_status()
             content = response.json()["message"]["content"]
         else:
@@ -108,6 +144,14 @@ def convert_scenario_text(request, base_scenario, provider, valid_airports=None,
                 timeout=30)
             response.raise_for_status()
             content = response.json()["choices"][0]["message"]["content"]
+    except httpx.TimeoutException as exc:
+        if provider == "ollama":
+            raise ValueError(
+                f"Ollama scenario conversion timed out after {ollama_timeout:g} seconds. "
+                "Check that Ollama is running and the selected model is loaded, then retry. "
+                "You can set OLLAMA_TIMEOUT_SECONDS in .env to allow more time."
+            ) from exc
+        raise ValueError("Scenario conversion timed out. Check the provider connection and retry.") from exc
     except httpx.HTTPError as exc:
         raise ValueError(f"Scenario conversion request failed: {exc}") from exc
     except (KeyError, TypeError, IndexError) as exc:
@@ -119,10 +163,11 @@ def convert_scenario_text(request, base_scenario, provider, valid_airports=None,
         raise ValueError("The LLM did not return valid JSON. Try a more specific scenario description.") from exc
     if not isinstance(converted, dict):
         raise ValueError("The LLM response must be one JSON object.")
+    extra_notes = []
     if "scenario" in converted:
         unknown = set(converted) - {"scenario", "remove_flights", "warnings"}
         if unknown:
-            raise ValueError("The LLM returned unsupported scenario draft fields: " + ", ".join(sorted(unknown)))
+            extra_notes.append("Ignored unsupported draft annotation field(s): " + ", ".join(sorted(unknown)) + ".")
         scenario_values = converted.get("scenario")
         removals = converted.get("remove_flights", [])
         warnings = converted.get("warnings", [])
@@ -131,15 +176,16 @@ def convert_scenario_text(request, base_scenario, provider, valid_airports=None,
         # older JSON conversion without losing its supported settings.
         unknown = set(converted) - set(Scenario.model_fields)
         if unknown:
-            raise ValueError("The LLM returned unsupported scenario fields: " + ", ".join(sorted(unknown)))
-        scenario_values, removals, warnings = converted, [], []
+            extra_notes.append("Ignored unsupported scenario annotation field(s): " + ", ".join(sorted(unknown)) + ".")
+        scenario_values = {key: value for key, value in converted.items() if key in Scenario.model_fields}
+        removals, warnings = [], []
     if not isinstance(scenario_values, dict):
         raise ValueError("The LLM scenario value must be one JSON object.")
     merged = base.model_dump(mode="json")
     unknown = set(scenario_values) - set(Scenario.model_fields)
     if unknown:
-        raise ValueError("The LLM returned unsupported scenario fields: " + ", ".join(sorted(unknown)))
-    merged.update(scenario_values)
+        extra_notes.append("Ignored unsupported scenario annotation field(s): " + ", ".join(sorted(unknown)) + ".")
+    merged.update({key: value for key, value in scenario_values.items() if key in Scenario.model_fields})
     for field in _FIELD_REQUEST_PATTERNS:
         if not _field_was_requested(request, field):
             merged[field] = getattr(base, field)
@@ -154,8 +200,20 @@ def convert_scenario_text(request, base_scenario, provider, valid_airports=None,
             raise ValueError("The converted scenario names an airport outside the synthetic network.")
     if not isinstance(removals, list) or not isinstance(warnings, list):
         raise ValueError("Flight removals and warnings must be JSON arrays.")
+    warnings.extend(extra_notes)
+    normalized_removals = []
+    for row in removals:
+        if isinstance(row, dict):
+            extra_removal_fields = set(row) - set(FlightRemoval.model_fields)
+            if extra_removal_fields:
+                warnings.append(
+                    "Ignored unsupported flight-removal annotation field(s): "
+                    + ", ".join(sorted(extra_removal_fields)) + "."
+                )
+            row = {key: value for key, value in row.items() if key in FlightRemoval.model_fields}
+        normalized_removals.append(row)
     try:
-        removals = [FlightRemoval.model_validate(row) for row in removals]
+        removals = [FlightRemoval.model_validate(row) for row in normalized_removals]
     except ValidationError as exc:
         raise ValueError("The converted flight removals are invalid: " + str(exc)) from exc
     allowed_airports = set(valid_airports or [])
@@ -163,17 +221,51 @@ def convert_scenario_text(request, base_scenario, provider, valid_airports=None,
         (row["origin"], row["destination"])
         for row in (available_flights or [])
     }
+    requested_pairs = _requested_directed_flights(
+        request, valid_airports, available_flights, airport_catalog
+    )
+    requested_pair_reversals = {
+        (destination, origin)
+        for origin, destination in requested_pairs
+        if (origin, destination) in available_pairs
+    }
+    verified_removals = []
     for removal in removals:
         pair = (removal.origin, removal.destination)
         if valid_airports is not None and not set(pair) <= allowed_airports:
-            raise ValueError(f"The converted removal names an airport outside the network: {pair[0]}->{pair[1]}.")
+            warnings.append(
+                f"Ignored model-suggested removal {pair[0]}->{pair[1]} because an airport is outside the network."
+            )
+            continue
         if available_flights is not None and pair not in available_pairs:
-            raise ValueError(f"The converted flight removal is not in the current input table: {pair[0]}->{pair[1]}.")
-    if removals and not _FLIGHT_REMOVAL_REQUEST.search(request):
-        removals=[]
+            if pair in requested_pair_reversals:
+                continue
+            warnings.append(
+                f"Ignored model-suggested removal {pair[0]}->{pair[1]} because that directed leg is not in the current Inputs table."
+            )
+            continue
+        verified_removals.append(removal)
+
+    if _FLIGHT_REMOVAL_REQUEST.search(request):
+        for pair in requested_pairs:
+            if available_flights is not None and pair not in available_pairs:
+                warnings.append(
+                    f"The requested directed leg {pair[0]}->{pair[1]} is not in the current Inputs table, so no flight row was removed."
+                )
+                continue
+            if not any((item.origin, item.destination) == pair for item in verified_removals):
+                verified_removals.append(FlightRemoval(origin=pair[0], destination=pair[1]))
+            reverse = (pair[1], pair[0])
+            if any((item.origin, item.destination) == reverse for item in removals):
+                warnings.append(
+                    f"Corrected the model's reversed flight direction to match the request: {pair[0]}->{pair[1]}."
+                )
+    else:
+        verified_removals = []
+    removals = verified_removals
     if any(not isinstance(warning, str) or not warning.strip() for warning in warnings):
         raise ValueError("Each conversion warning must be non-empty text.")
-    warnings = [
+    warnings = list(dict.fromkeys(
         warning.strip() for warning in warnings
         if not (
             ("demand factor" in warning.lower() and not _field_was_requested(request, "demand_factor"))
@@ -192,7 +284,7 @@ def convert_scenario_text(request, base_scenario, provider, valid_airports=None,
             or "actual airline" in warning.lower()
             or "real airline operations" in warning.lower()
         )
-    ]
+    ))
     return ScenarioDraft(scenario=converted_scenario, remove_flights=removals, warnings=warnings)
 
 

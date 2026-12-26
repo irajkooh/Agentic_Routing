@@ -8,6 +8,7 @@ import gradio as gr
 
 from Helpers.config import ROOT
 from Helpers.export_utils import ROUTE_COLUMNS
+from Backend.prediction_policy import prediction_mode_details
 
 
 OPTIMIZED_RUNS_ROOT = ROOT / "Optimized_Runs"
@@ -62,12 +63,34 @@ def load_run_details(run_id):
     log = log_path.read_text(encoding="utf-8") if log_path.is_file() else ""
     validation = report.get("validation", {})
     solution = report.get("solution", {})
+    scenario_values = scenario.get("scenario", {})
+    prediction_details = prediction_mode_details(
+        weekend=scenario_values.get("weekend", False),
+        weather=scenario_values.get("weather", .3),
+        congestion=scenario_values.get("congestion", .3),
+        fuel_index=scenario_values.get("fuel_index", 1.0),
+    )
+    predictions_used = scenario_values.get("use_predictions")
+    if not isinstance(predictions_used, bool):
+        predictions_used = prediction_details["enabled"]
+    if predictions_used == prediction_details["enabled"]:
+        prediction_reason = prediction_details["why"]
+    elif predictions_used:
+        prediction_reason = "The saved run records synthetic predictions as enabled."
+    else:
+        prediction_reason = "The saved run records synthetic predictions as disabled."
+    prediction_data = (
+        "synthetic demand, cost, and risk model estimates"
+        if predictions_used else "editable table demand, cost, and risk values"
+    )
     summary = (
         f"### `{run_id}`\n"
         f"Created: {report.get('created_at_utc', scenario.get('created_at_utc', 'unknown'))}  ·  "
         f"Solver: **{solution.get('status', 'UNKNOWN')}**  ·  "
         f"Validated: **{'yes' if validation.get('valid') else 'no'}**  ·  "
-        f"Passengers served: **{validation.get('served', 0):,} / {validation.get('demand', 0):,}**"
+        f"Passengers served: **{validation.get('served', 0):,} / {validation.get('demand', 0):,}**\n\n"
+        f"**Prediction data:** **{'USED' if predictions_used else 'NOT USED'}** · {prediction_data}.  \n"
+        f"**Why:** {prediction_reason}"
     )
     files = sorted(str(path) for path in directory.rglob("*") if path.is_file())
     plot_directory = directory / "plots"

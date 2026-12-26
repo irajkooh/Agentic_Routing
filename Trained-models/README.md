@@ -32,3 +32,13 @@ The app never accepts uploaded serialized models. Artifacts were verified in the
 environment; use the pinned requirements on the target platform and rerun tests.
 
 These synthetic models are illustrative, not validated or calibrated for real airline operations.
+
+## Automatic inference selection
+
+The app turns the prediction pipeline on when the applied scenario selects a weekend, sets weather
+or congestion to something other than `0.3`, or sets `fuel_index` to something other than `1.0`.
+At neutral settings it uses editable demand, flight-cost, and flight-risk table values directly.
+Demand factor applies in either mode. A short explanation appears immediately after the user clicks
+**Optimize routing**, before solving starts. The Runs tab records whether model estimates were used
+and the scenario conditions that selected them. Changing this runtime mode does not train or alter
+the approved model artifacts described above.

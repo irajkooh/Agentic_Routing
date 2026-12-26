@@ -31,6 +31,8 @@ def test_run_history_lists_and_loads_timestamped_artifacts(tmp_path,monkeypatch)
     assert run_history.list_saved_runs()==[run_id]
     summary,routes,report,scenario,log,files,plots,plot=run_history.load_run_details(run_id)
     assert run_id in summary and "OPTIMAL" in summary
+    assert "**Prediction data:** **NOT USED**" in summary
+    assert "editable table demand, cost, and risk values" in summary
     assert routes.empty and json.loads(report)["solution"]["status"]=="OPTIMAL"
     assert json.loads(scenario)["run_id"]==run_id and log=="Optimization complete\n"
     assert report.startswith('{\n  "created_at_utc"') and scenario.startswith('{\n  "run_id"')
@@ -41,6 +43,21 @@ def test_run_history_lists_and_loads_timestamped_artifacts(tmp_path,monkeypatch)
     assert run_history.load_run_plot(run_id,"01_network.svg").endswith("01_network.svg")
     with pytest.raises(ValueError,match="HTML or SVG"):
         run_history.load_run_plot(run_id,"plots.zip")
+
+
+def test_run_history_summary_explains_when_synthetic_predictions_were_used(tmp_path,monkeypatch):
+    run_id="20261224T180000Z-optimization-predict0001"
+    _write_run(tmp_path,run_id)
+    scenario_path=tmp_path/run_id/"scenario.json"
+    snapshot=json.loads(scenario_path.read_text())
+    snapshot["scenario"]={"use_predictions":True,"weekend":False,"weather":.8,
+                          "congestion":.3,"fuel_index":1.0}
+    scenario_path.write_text(json.dumps(snapshot))
+    monkeypatch.setattr(run_history,"OPTIMIZED_RUNS_ROOT",tmp_path)
+    summary,*_=run_history.load_run_details(run_id)
+    assert "**Prediction data:** **USED**" in summary
+    assert "synthetic demand, cost, and risk model estimates" in summary
+    assert "weather severity is 0.8 (default 0.3)" in summary
 
 
 def test_run_history_delete_selected_or_all_requires_confirmation(tmp_path,monkeypatch):

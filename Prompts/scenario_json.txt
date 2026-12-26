@@ -16,6 +16,8 @@ The scenario object must include all fields from the supplied base_scenario: req
 spare_capacity, max_stops, max_hours, connection_hours, closed_airport, capacity_factor,
 demand_factor, allow_partial, use_predictions, weekend, weather, congestion, fuel_index,
 llm_provider, and time_limit. Change only fields clearly requested. Keep all other values.
+Do not add comment, explanation, or metadata keys to the scenario object or draft. Put any brief
+explanation in the warnings array.
 
 Interpretation:
 - For a direct flight being unavailable, add its exact directed pair to remove_flights, but only if it

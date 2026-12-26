@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 from pydantic import ValidationError
 from Backend.schemas import Scenario
+from Backend.prediction_policy import prediction_mode_details, prediction_notice, should_use_predictions
 from Agents.tools import solve_routing
 from Helpers.data_loader import load_inputs
 from Frontend.visualizations import network_plot,capacity_plot
@@ -19,6 +20,27 @@ from Agents.supervisor_agent import scenario_json_from_text
 import json
 
 ROUTE_COLUMNS=["Origin","Destination","Path","Passengers","Cost/person","Hours/person","Expected delayed legs/person"]
+
+
+def automatic_prediction_mode(weekend, weather, congestion, fuel):
+    """Update the displayed prediction mode from current model inputs."""
+    details = prediction_mode_details(
+        weekend=weekend, weather=weather, congestion=congestion, fuel_index=fuel
+    )
+    status = "ON" if details["enabled"] else "OFF"
+    message = f"**Prediction mode: {status}.** {details['why']} {details['effect']}"
+    notice = prediction_notice(
+        weekend=weekend,weather=weather,congestion=congestion,fuel_index=fuel
+    )
+    return gr.update(value=details["enabled"]), message, notice
+
+
+def _with_automatic_prediction_mode(scenario):
+    enabled = should_use_predictions(
+        weekend=scenario.weekend, weather=scenario.weather,
+        congestion=scenario.congestion, fuel_index=scenario.fuel_index,
+    )
+    return scenario.model_copy(update={"use_predictions": enabled})
 
 
 def partial_service_guidance(scenario,solver_status):
@@ -63,14 +85,26 @@ def convert_request_to_scenario_json(request,cost,time,risk,spare,max_stops,max_
             closed_airport=closed,capacity_factor=cap_factor/100,demand_factor=demand_factor,
             allow_partial=partial,use_predictions=predictions,weekend=weekend,weather=weather,
             congestion=congestion,fuel_index=fuel,time_limit=time_limit,llm_provider=provider)
+        base = _with_automatic_prediction_mode(base)
         airports,_,_=load_inputs()
         airport_catalog=[{"code":row.airport,"city":row.city} for row in airports.itertuples()]
         converted=scenario_json_from_text(
             request,base,provider,airports.airport.tolist(),flights.to_dict("records"),airport_catalog
         )
-        return converted.model_dump_json(indent=2),True
+        return (
+            converted.model_dump_json(indent=2),True,
+            "✅ Conversion complete. Review the JSON, then click **Apply JSON to controls**.",
+            gr.update(interactive=False),
+            "🔒 **Not ready:** review the converted JSON and apply it before optimizing.",
+        )
     except (ValueError,ValidationError,TypeError,KeyError) as exc:
-        raise gr.Error(str(exc)[:600]) from exc
+        detail=str(exc).replace("\n"," ")[:600]
+        return (
+            "",False,
+            f"⚠️ **Conversion did not complete:** {detail}",
+            gr.update(interactive=False),
+            "🔒 **Not ready:** conversion did not complete. Retry or choose another configured provider.",
+        )
 
 
 def apply_scenario_json(json_text,demand_data=None,flight_data=None,conversion_ready=False):
@@ -86,14 +120,14 @@ def apply_scenario_json(json_text,demand_data=None,flight_data=None,conversion_r
             unknown=set(data)-{"scenario","remove_flights","warnings"}
             if unknown:
                 raise ValueError("Unsupported scenario draft fields: "+", ".join(sorted(unknown)))
-            scenario=Scenario.model_validate(data["scenario"])
+            scenario=_with_automatic_prediction_mode(Scenario.model_validate(data["scenario"]))
             removals=data.get("remove_flights",[])
             warnings=data.get("warnings",[])
         else:
             unknown=set(data)-set(Scenario.model_fields)
             if unknown:
                 raise ValueError("Unsupported scenario fields: "+", ".join(sorted(unknown)))
-            scenario=Scenario.model_validate(data)
+            scenario=_with_automatic_prediction_mode(Scenario.model_validate(data))
             removals=[]
             warnings=[]
         if not isinstance(removals,list) or not isinstance(warnings,list):
@@ -134,6 +168,8 @@ def apply_scenario_json(json_text,demand_data=None,flight_data=None,conversion_r
             *scenario_to_control_values(scenario)[:-1],demand,flights,"\n\n".join(status),
             gr.update(interactive=True),gr.update(interactive=True),True,
             "✅ **Ready to optimize.** The reviewed scenario has been applied.",
+            automatic_prediction_mode(scenario.weekend,scenario.weather,scenario.congestion,scenario.fuel_index)[1],
+            automatic_prediction_mode(scenario.weekend,scenario.weather,scenario.congestion,scenario.fuel_index)[2],
         )
     except (ValueError,ValidationError,TypeError,json.JSONDecodeError) as exc:
         raise gr.Error(str(exc)[:600]) from exc
@@ -154,6 +190,14 @@ def load_scenario_preset(name):
             "Preset loaded. Convert its planning note, review the JSON, and apply it before optimizing.",
             gr.update(interactive=False),gr.update(interactive=True),False,
             "🔒 **Not ready:** convert this preset's planning note, review the JSON, then apply it.",
+            automatic_prediction_mode(
+                profile["scenario"].weekend,profile["scenario"].weather,
+                profile["scenario"].congestion,profile["scenario"].fuel_index,
+            )[1],
+            automatic_prediction_mode(
+                profile["scenario"].weekend,profile["scenario"].weather,
+                profile["scenario"].congestion,profile["scenario"].fuel_index,
+            )[2],
         )
     except (ValueError,ValidationError,TypeError,KeyError) as exc:
         raise gr.Error(str(exc)[:600]) from exc
@@ -175,6 +219,7 @@ def save_dashboard_scenario(name,request,cost,time,risk,spare,max_stops,max_hour
             closed_airport=closed,capacity_factor=cap_factor/100,demand_factor=demand_factor,
             allow_partial=partial,use_predictions=predictions,weekend=weekend,weather=weather,
             congestion=congestion,fuel_index=fuel,time_limit=time_limit,llm_provider=provider_for_preset)
+        scenario = _with_automatic_prediction_mode(scenario)
         saved_name=save_scenario_profile(name,scenario,flights.to_dict("records"),demand.to_dict("records"))
         return (
             gr.update(choices=list_scenario_profiles(),value=saved_name),
@@ -200,6 +245,7 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
             closed_airport=closed,capacity_factor=cap_factor/100,demand_factor=demand_factor,
             allow_partial=partial,use_predictions=predictions,weekend=weekend,weather=weather,
             congestion=congestion,fuel_index=fuel,time_limit=time_limit,llm_provider=provider)
+        scenario = _with_automatic_prediction_mode(scenario)
         # Server-side authorization of optional paid provider is enforced in UI options and here.
         from Frontend.settings import allowed_providers
         if provider not in allowed_providers():

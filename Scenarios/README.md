@@ -22,7 +22,10 @@ planning note, select Ollama or OpenAI in the nearby provider dropdown, choose *
 scenario JSON**, review the proposed settings, removed flight legs, and warnings, then choose
 **Apply JSON to controls**. The app can map city names to airport codes and remove specified
 directed flight legs from the Inputs table. It warns when weather is applied network-wide or a
-time-window airport closure must be approximated as a full-scenario closure. This conversion
+time-window airport closure must be approximated as a full-scenario closure. Flight removals are
+checked against the current directed Inputs rows. If the model reverses a clearly stated city-to-city
+direction, the app uses the direction from the note when that row exists; if the requested row does
+not exist, it skips removal and adds a review warning instead of failing conversion. This conversion
 requires a configured LLM provider. Applying JSON keeps the current provider selection. The field guide is also available
 in the Optimize tab.
 
@@ -50,13 +53,20 @@ the Optimize tab controls.
 | `connection_hours` | Fixed hours added for each transfer between flights. | `1.0` adds one hour per connection; range 0-4. |
 | `closed_airport` | Airport removed from the network, including all flights to and from it. | `None` means no closure; otherwise use a listed airport code such as `ATL`. |
 | `allow_partial` | Whether recovery may serve fewer passengers if serving everyone is infeasible. | `true` explicitly allows partial service; `false` requires full service. |
-| `use_predictions` | Whether the approved synthetic models replace table estimates for demand, cost, and risk. | `true` enables predictions; `false` uses the edited input table estimates. |
+| `use_predictions` | Saved effective mode for demand, cost, and risk. The app sets this automatically. | Predictions turn on when `weekend` is true, `weather` or `congestion` differs from `0.3`, or `fuel_index` differs from `1.0`. Otherwise edited input table estimates are used. |
 | `weekend` | Weekend indicator used by the synthetic demand prediction. | `true` for weekend; only affects predicted demand when predictions are enabled. |
 | `weather` | Synthetic weather severity used in risk prediction. | `0` is none, `1` is strongest; range 0-1. |
 | `congestion` | Synthetic congestion level used in risk prediction. | `0` is none, `1` is strongest; range 0-1. |
 | `fuel_index` | Relative synthetic fuel-price input for predicted flight cost. | `1.0` is the reference level; `1.1` is 10% higher; range 0.8-1.3. |
 | `llm_provider` | Provider saved alongside the scenario settings. The active provider is controlled by the Optimize tab dropdown beside the text converter. | `none`, `ollama` or `openai`; the provider must be enabled on the server to use it. |
 | `time_limit` | Maximum solver time for one optimization stage. | Seconds, from 1 to 60. A time limit may return a feasible result without proving it optimal. |
+
+`scenario.use_predictions` is the current mode indicator in each JSON file: `true` means the Demand,
+Cost, and Risk agents use synthetic model estimates; `false` means they use the editable table
+values. On preset load and JSON application the app derives this field from the four model inputs
+above. Immediately after **Optimize routing** is clicked, the app shows the decision and its reason
+before the solver starts. The Runs tab shows the same decision, reason, and data source for each
+saved optimization; `scenario.json` and `execution.log` retain the run's prediction mode.
 
 Each JSON file includes this field guide under `field_guide`, so the meanings and ranges are visible
 beside the values while editing. Flight rows have `origin`, `destination`, `capacity`, `cost`,
@@ -67,9 +77,11 @@ passenger count is an integer from 0 to 100000. Airport codes must exist in
 one row. `scenario.llm_provider` records the provider used when the preset was saved. The active
 provider is selected separately from the dropdown beside the Optimize tab's text-conversion controls.
 
-The selected `Scenario` is shared across the LangGraph workflow. Network applies closures,
-capacity and reserve settings; Demand, Risk and Cost use the prediction flag and scenario
-features; Routing applies stop and time limits and uses cost/risk estimates; Optimization applies
+The selected `Scenario` is shared across the LangGraph workflow. The app automatically enables
+predictions when weekend is selected, weather or congestion differs from `0.3`, or fuel index
+differs from `1.0`; neutral settings use the editable table estimates. Demand factor applies in
+both modes. Network applies closures, capacity and reserve settings; Demand, Risk and Cost use the
+effective prediction mode and scenario features; Routing applies stop and time limits and uses cost/risk estimates; Optimization applies
 weights and service rules; Validation checks the result; Disruption runs only when partial service
 is enabled and strict optimization is infeasible.
 
