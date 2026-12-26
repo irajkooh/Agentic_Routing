@@ -17,11 +17,19 @@ _INDEXED_FINGERPRINT: str | None = None
 
 
 def _source_files() -> list[Path]:
-    return sorted(
+    supported = {
         path for folder in SOURCE_DIRS if folder.is_dir()
         for path in folder.rglob("*")
         if path.is_file() and path.suffix.lower() in SUPPORTED_SUFFIXES
-    )
+    }
+    # Documentation PDFs are first-class RAG sources. Include every one in Docs,
+    # including underscore-prefixed titles, regardless of the generic file list.
+    docs_dir = ROOT / "Docs"
+    docs_pdfs = {
+        path for path in docs_dir.rglob("*")
+        if docs_dir.is_dir() and path.is_file() and path.suffix.lower() == ".pdf"
+    }
+    return sorted(supported | docs_pdfs)
 
 
 def _extract_text(path: Path) -> list[tuple[str, int | None]]:

@@ -5,7 +5,7 @@ Backend functions must remain independently testable. Never use an LLM to calcul
 allocations. Use synthetic fixtures, type-safe shared state, integer constraints, and explicit
 solver status. Do not silently relax hard constraints or publish user credentials. On changes
 run `python -m pytest Tests -q` in the project virtual environment. If the compiled graph changes,
-regenerate both Mermaid source and SVG (Docs/DEPLOYMENT.md). Do not commit .env or .venv.
+regenerate both Mermaid source and SVG (Docs/DEPLOYMENT.pdf). Do not commit .env or .venv.
 
 All repository-authored LLM prompts and default example requests belong in Prompts/; use
 `from Prompts import load_prompt`. Do not hard-code prompt text inside agents or provider code.

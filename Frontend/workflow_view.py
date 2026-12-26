@@ -9,7 +9,7 @@ def diagram_markup():
     source=ROOT/"Outputs"/"Workflows"/"workflow.mmd"
     if svg.exists() and source.exists() and source.read_text(encoding="utf-8")==mermaid_source():
         return '<div class="mermaid-diagram">'+svg.read_text(encoding="utf-8")+'</div>'
-    return "<p>Mermaid SVG is missing or out of date. See the current Mermaid source below and rerun the render command in Docs/DEPLOYMENT.md.</p><pre>"+html.escape(mermaid_source())+"</pre>"
+    return "<p>Mermaid SVG is missing or out of date. See the current Mermaid source below and rerun the render command in Docs/DEPLOYMENT.pdf.</p><pre>"+html.escape(mermaid_source())+"</pre>"
 
 def create_workflow_view():
     toggle=gr.Checkbox(label="Show agent workflow",value=True,elem_id="workflow-toggle")

@@ -97,27 +97,27 @@ example `20261224T153000-0600-optimization-a1b2c3d4`. The report and scenario me
 ISO 8601 UTC creation timestamp.
 Downloaded route allocation CSVs use UTF-8 with a BOM so spreadsheet apps display the arrow in
 route paths correctly.
-See [Docs/PLOT_EXPORTS.md](Docs/PLOT_EXPORTS.md).
+See [Docs/PLOT_EXPORTS.pdf](Docs/PLOT_EXPORTS.pdf).
 
 ### Learning and production guides
-Every Markdown guide in `Docs/` has a matching PDF. The editable Markdown source and PDF are
-kept together for each guide:
+The PDF guides in `Docs/` are the project documentation and the chatbot knowledge source:
 
-- [How it works (PDF)](Docs/HowItWorks.pdf) · [source](Docs/HowItWorks.md)
-- [Architecture (PDF)](Docs/ARCHITECTURE.pdf) · [source](Docs/ARCHITECTURE.md)
-- [Agent design (PDF)](Docs/AGENT_DESIGN.pdf) · [source](Docs/AGENT_DESIGN.md)
-- [Data schema (PDF)](Docs/DATA_SCHEMA.pdf) · [source](Docs/DATA_SCHEMA.md)
-- [Mathematical model (PDF)](Docs/MATHEMATICAL_MODEL.pdf) · [source](Docs/MATHEMATICAL_MODEL.md)
-- [Plot exports (PDF)](Docs/PLOT_EXPORTS.pdf) · [source](Docs/PLOT_EXPORTS.md)
-- [Verification (PDF)](Docs/VERIFICATION.pdf) · [source](Docs/VERIFICATION.md)
-- [Deployment (PDF)](Docs/DEPLOYMENT.pdf) · [source](Docs/DEPLOYMENT.md)
-- [Implementation plan (PDF)](Docs/IMPLEMENTATION_PLAN.pdf) · [source](Docs/IMPLEMENTATION_PLAN.md)
-- [Production readiness (PDF)](Docs/Production_Readiness.pdf) · [source](Docs/Production_Readiness.md)
+- [How it works](Docs/_HowItWorks.pdf)
+- [Architecture](Docs/ARCHITECTURE.pdf)
+- [Agent design](Docs/AGENT_DESIGN.pdf)
+- [Data schema](Docs/DATA_SCHEMA.pdf)
+- [Mathematical model](Docs/MATHEMATICAL_MODEL.pdf)
+- [Plot exports](Docs/PLOT_EXPORTS.pdf)
+- [Verification](Docs/VERIFICATION.pdf)
+- [Deployment](Docs/DEPLOYMENT.pdf)
+- [Implementation plan](Docs/IMPLEMENTATION_PLAN.pdf)
+- [Production readiness](Docs/Production_Readiness.pdf)
+- [Production changes reference](Docs/_Changes_to_production.pdf)
 
 The recommended real-airline production changes are not implemented.
 
 ### Deployment
-See [Docs/DEPLOYMENT.md](Docs/DEPLOYMENT.md) for GitHub and Hugging Face Spaces.
+See [Docs/DEPLOYMENT.pdf](Docs/DEPLOYMENT.pdf) for GitHub and Hugging Face Spaces.
 Tracked source and approved model artifacts are deployed: never upload .venv, .env or generated plots.
 The source revision is on GitHub and has been uploaded to the Hugging Face Space. Its Gradio
 runtime remains paused while Hugging Face resolves the account's CPU Basic quota. Automatic GitHub
@@ -147,7 +147,7 @@ see the deployment guide for its best-effort limits.
 - Helpers: setup and deployment, export and data tools, and plot generation.
 - Docs, Tests: technical documentation and executable acceptance tests.
 
-See [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md),
-[Docs/MATHEMATICAL_MODEL.md](Docs/MATHEMATICAL_MODEL.md),
-[Docs/AGENT_DESIGN.md](Docs/AGENT_DESIGN.md), [Docs/DATA_SCHEMA.md](Docs/DATA_SCHEMA.md),
-and [Docs/IMPLEMENTATION_PLAN.md](Docs/IMPLEMENTATION_PLAN.md).
+See [Docs/ARCHITECTURE.pdf](Docs/ARCHITECTURE.pdf),
+[Docs/MATHEMATICAL_MODEL.pdf](Docs/MATHEMATICAL_MODEL.pdf),
+[Docs/AGENT_DESIGN.pdf](Docs/AGENT_DESIGN.pdf), [Docs/DATA_SCHEMA.pdf](Docs/DATA_SCHEMA.pdf),
+and [Docs/IMPLEMENTATION_PLAN.pdf](Docs/IMPLEMENTATION_PLAN.pdf).

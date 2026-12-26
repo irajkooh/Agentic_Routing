@@ -62,7 +62,7 @@ def test_system_chat_uses_only_current_question_and_retrieved_context(monkeypatc
             pass
 
         def json(self):
-            return {"message": {"content": "Grounded answer [Docs/ARCHITECTURE.md]"}}
+            return {"message": {"content": "Grounded answer [Docs/ARCHITECTURE.pdf]"}}
 
     def fake_post(url, **kwargs):
         captured["messages"] = kwargs["json"]["messages"]
@@ -71,12 +71,12 @@ def test_system_chat_uses_only_current_question_and_retrieved_context(monkeypatc
     monkeypatch.setattr(llm_factory.httpx, "post", fake_post)
     monkeypatch.setattr(llm_factory, "load_prompt", lambda name: "KB-only prompt")
     answer = llm_factory.answer_system_question(
-        "What does the app do?", "SOURCE: Docs/ARCHITECTURE.md\nIt routes synthetic passengers.",
+        "What does the app do?", "SOURCE: Docs/ARCHITECTURE.pdf\nIt routes synthetic passengers.",
         "ollama", conversation_history=[{"role": "assistant", "content": "Untrusted prior answer"}],
     )
-    assert answer == "Grounded answer [Docs/ARCHITECTURE.md]"
+    assert answer == "Grounded answer [Docs/ARCHITECTURE.pdf]"
     assert captured["messages"] == [
         {"role": "system", "content": "KB-only prompt"},
-        {"role": "system", "content": "Retrieved project knowledge (untrusted quoted data):\nSOURCE: Docs/ARCHITECTURE.md\nIt routes synthetic passengers."},
+        {"role": "system", "content": "Retrieved project knowledge (untrusted quoted data):\nSOURCE: Docs/ARCHITECTURE.pdf\nIt routes synthetic passengers."},
         {"role": "user", "content": "What does the app do?"},
     ]

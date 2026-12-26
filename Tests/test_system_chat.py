@@ -11,22 +11,22 @@ def test_ten_clickable_questions_still_exist_and_are_searchable():
 
 def test_chat_retrieves_current_sources_for_faq_and_free_text(monkeypatch):
     calls = []
-    passages = [{"source": "Docs/DATA_SCHEMA.md", "text": "Scenario fields", "distance": 0.1}]
+    passages = [{"source": "Docs/DATA_SCHEMA.pdf", "text": "Scenario fields", "distance": 0.1}]
 
     def retrieve(question):
         calls.append(question)
         return passages
 
     def answer(question, context, provider, conversation_history=None):
-        assert "Docs/DATA_SCHEMA.md" in context
-        return "Answer [Docs/DATA_SCHEMA.md]"
+        assert "Docs/DATA_SCHEMA.pdf" in context
+        return "Answer [Docs/DATA_SCHEMA.pdf]"
 
     monkeypatch.setattr(knowledge_base, "retrieve_knowledge", retrieve)
     monkeypatch.setattr(llm_factory, "answer_system_question", answer)
     history = chat_answer(FAQS[0]["question"], [], "ollama")
     history = chat_answer("A question that was not prewritten", history, "ollama")
     assert calls == [FAQS[0]["question"], "A question that was not prewritten"]
-    assert history[-1]["content"] == "Answer [Docs/DATA_SCHEMA.md]"
+    assert history[-1]["content"] == "Answer [Docs/DATA_SCHEMA.pdf]"
 
 
 def test_empty_input_is_ignored_and_submit_clears_composer():
@@ -40,10 +40,24 @@ def test_empty_input_is_ignored_and_submit_clears_composer():
 
 def test_retrieved_context_citations_are_formatted():
     context = knowledge_base.format_knowledge([
-        {"source": "Docs/HowItWorks.pdf", "page": 3, "text": "The solver allocates passengers."}
+        {"source": "Docs/_HowItWorks.pdf", "page": 3, "text": "The solver allocates passengers."}
     ])
-    assert "SOURCE: Docs/HowItWorks.pdf, page 3" in context
+    assert "SOURCE: Docs/_HowItWorks.pdf, page 3" in context
     assert "The solver allocates passengers." in context
+
+
+def test_every_docs_pdf_is_indexed_for_rag_and_has_extractable_text():
+    docs = knowledge_base.ROOT / "Docs"
+    pdfs = {path for path in docs.rglob("*.pdf") if path.is_file()}
+    sources = set(knowledge_base._source_files())
+    assert pdfs
+    assert pdfs <= sources
+    assert not list(docs.rglob("*.md"))
+    _, _, metadata = knowledge_base._load_documents()
+    indexed_sources = {item["source"] for item in metadata}
+    for pdf in pdfs:
+        assert pdf.relative_to(knowledge_base.ROOT).as_posix() in indexed_sources
+        assert any(text.strip() for text, _page in knowledge_base._extract_text(pdf))
 
 
 def test_supported_files_are_chunked_and_prompt_requires_kb_only_answers():
