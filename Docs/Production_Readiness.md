@@ -1,6 +1,6 @@
 # Agentic Routing - Production Readiness
 
-*Code-aligned release plan. Updated December 24, 2026.*
+*Code-aligned release plan. Updated December 26, 2026.*
 
 ## Decision
 

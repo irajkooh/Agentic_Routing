@@ -1,6 +1,6 @@
 # Agentic Routing - How It Works
 
-*Code walkthrough for the synthetic passenger-routing pilot. Updated December 24, 2026.*
+*Code walkthrough for the synthetic passenger-routing pilot. Updated December 26, 2026.*
 
 This application demonstrates routing methods with invented airline data. It does not book,
 dispatch, or schedule real flights. The Workflow tab opens first and shows the compiled LangGraph
