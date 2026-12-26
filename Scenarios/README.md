@@ -11,8 +11,8 @@ You can also create a preset from the Optimize tab: adjust the settings and Inpu
 friendly scenario name, then choose **Save current scenario as preset**. The app keeps that name in
 the JSON and puts a lowercase version of it at the beginning of a unique filename. The rest uses
 the run timestamp and UTC offset format, followed by an eight-character suffix and no optimization
-label: `<name> YYYYMMDD HH:MM:SS-UTC offset ±HH:MM <suffix>.json`. For example,
-`winter_storm 20261226 11:45:00-UTC offset -06:00 ccb27512.json`. Reusing a name creates another
+label: `<name> YYYYMMDD HHMMSS-UTC offset ±HHMM <suffix>.json`. For example,
+`winter_storm 20261226 114500-UTC offset -0600 ccb27512.json`. Reusing a name creates another
 preset. The JSON records both `created_at_local` and `created_at_utc`. The Baseline preset is marked
 with `is_default: true`, so its timestamped filename can change without changing which values the
 app loads at startup.
@@ -93,7 +93,7 @@ requires a configured provider. Prompts and role instructions are stored in `Pro
 After each optimization, the app saves the exact effective settings and selected preset name as
 `Optimized_Runs/<run-id>/scenario.json`, alongside that run's allocation, report, and execution log.
 The run ID begins with local date and time and a signed UTC offset
-(`YYYYMMDD HH:MM:SS-UTC offset ±HH:MM-optimization <suffix>`);
+(`YYYYMMDD HHMMSS-UTC offset ±HHMM-optimization <suffix>`);
 the saved metadata also includes the UTC creation time.
 The Results tab also provides the snapshot for download. It includes the actual flight and demand
 rows submitted for the run, so hand-edited input tables are captured along with the profile

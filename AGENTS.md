@@ -15,7 +15,7 @@ Offline training goes through Helpers.train_models. Preserve release metadata an
 Save nine run-specific plots via Helpers.plot_manager under Optimized_Runs/<run-id>/plots/.
 Do not commit generated Optimized_Runs/.
 Name each run with the machine's local timestamp and numeric UTC offset
-(YYYYMMDD HH:MM:SS-UTC offset ±HH:MM-optimization <suffix>); keep UTC creation metadata in the saved report.
+(YYYYMMDD HHMMSS-UTC offset ±HHMM-optimization <suffix>); keep UTC creation metadata in the saved report.
 
 Prediction mode is derived from the applied scenario: enable it for weekend=true, weather or
 congestion not equal to 0.3, or fuel_index not equal to 1.0; otherwise use table estimates.

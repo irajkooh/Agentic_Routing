@@ -14,7 +14,7 @@ from Helpers.run_ids import create_scenario_id
 SCENARIO_DIR = ROOT / "Scenarios"
 _PROFILE_LABEL = re.compile(r"^[a-z0-9][a-z0-9_-]*$", re.IGNORECASE)
 _PROFILE_NAME = re.compile(
-    r"^[a-z0-9][a-z0-9_-]* \d{8} \d{2}:\d{2}:\d{2}-UTC offset [+-]\d{2}:\d{2} [a-f0-9]{8}$",
+    r"^[a-z0-9][a-z0-9_-]* \d{8} \d{6}-UTC offset [+-]\d{4} [a-f0-9]{8}$",
     re.IGNORECASE,
 )
 

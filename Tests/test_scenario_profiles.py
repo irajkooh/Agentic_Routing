@@ -19,7 +19,7 @@ def test_all_editable_scenarios_validate_and_exercise_agent_modes():
     assert SCENARIO_DIR == Path(__file__).resolve().parents[1] / "Scenarios"
     names = list_scenario_profiles()
     assert all(re.fullmatch(
-        r"[a-z0-9][a-z0-9_-]* \d{8} \d{2}:\d{2}:\d{2}-UTC offset [+-]\d{2}:\d{2} [a-f0-9]{8}",
+        r"[a-z0-9][a-z0-9_-]* \d{8} \d{6}-UTC offset [+-]\d{4} [a-f0-9]{8}",
         name,
     ) for name in names)
     profiles = {name: load_scenario_profile(name) for name in names}
@@ -76,7 +76,7 @@ def test_dashboard_created_profile_saves_full_settings_and_inputs(tmp_path, monk
     )
     result = json.loads((tmp_path / f"{saved}.json").read_text(encoding="utf-8"))
     assert re.fullmatch(
-        r"my_custom_case \d{8} \d{2}:\d{2}:\d{2}-UTC offset [+-]\d{2}:\d{2} [a-f0-9]{8}",
+        r"my_custom_case \d{8} \d{6}-UTC offset [+-]\d{4} [a-f0-9]{8}",
         saved,
     )
     assert result["name"] == "My Custom Case"

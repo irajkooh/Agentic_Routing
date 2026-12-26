@@ -20,12 +20,14 @@ def _unique_suffix(suffix):
 
 
 def create_run_id(label="optimization", *, now=None, suffix=None):
-    """Return ``YYYYMMDD HH:MM:SS-UTC offset ±HH:MM-<label> <suffix>``."""
+    """Return ``YYYYMMDD HHMMSS-UTC offset ±HHMM-<label> <suffix>``."""
     local, offset_text = _local_time_and_offset(now)
     safe_label = "".join(char if char.isalnum() or char in "-_" else "-" for char in str(label))
     safe_label = safe_label.strip("-_") or "run"
     unique_suffix = _unique_suffix(suffix)
-    return f"{local:%Y%m%d %H:%M:%S}-UTC offset {offset_text}-{safe_label} {unique_suffix}"
+    timestamp = local.strftime("%Y%m%d %H%M%S")
+    offset_text = offset_text.replace(":", "")
+    return f"{timestamp}-UTC offset {offset_text}-{safe_label} {unique_suffix}"
 
 
 def create_scenario_id(name, *, now=None, suffix=None):
@@ -35,4 +37,6 @@ def create_scenario_id(name, *, now=None, suffix=None):
     safe_name = safe_name.strip("-_").lower()
     if not safe_name:
         raise ValueError("A scenario name must include at least one letter or number.")
-    return f"{safe_name} {local:%Y%m%d %H:%M:%S}-UTC offset {offset_text} {_unique_suffix(suffix)}"
+    timestamp = local.strftime("%Y%m%d %H%M%S")
+    offset_text = offset_text.replace(":", "")
+    return f"{safe_name} {timestamp}-UTC offset {offset_text} {_unique_suffix(suffix)}"
