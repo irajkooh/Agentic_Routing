@@ -75,8 +75,8 @@ requires a configured provider. Prompts and role instructions are stored in `Pro
 
 After each optimization, the app saves the exact effective settings and selected preset name as
 `Outputs/Runs/<run-id>/scenario.json`, alongside that run's allocation, report, and execution log.
-The run ID begins with local date and time and a readable UTC offset
-(`YYYYMMDD-HH:MM:SS-UTC offset HH:MM`), followed by the run label and unique suffix;
+The run ID begins with local date and time and a signed UTC offset
+(`YYYYMMDD HH:MM:SS-UTC offset ±HH:MM-optimization <suffix>`);
 the saved metadata also includes the UTC creation time.
 The Results tab also provides the snapshot for download. It includes the actual flight and demand
 rows submitted for the run, so hand-edited input tables are captured along with the profile
