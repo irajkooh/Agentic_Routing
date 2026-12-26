@@ -247,16 +247,14 @@ def create_ui():
         profile.select(load_scenario_preset,inputs=profile,
                        outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,
                                 conversion_ready,run_readiness,prediction_mode_status,prediction_feedback,apply_scenario,
-                                scenario_json,conversion_status,run_select],queue=False,cancels=[conversion_event]).then(
-            load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
+                                scenario_json,conversion_status],queue=False,cancels=[conversion_event])
         save_scenario.click(save_dashboard_scenario,
             inputs=[new_scenario_name,request,cost,time,risk,spare,max_stops,max_hours,connection,
                     closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,
                     fuel,time_limit,provider,demand_input,flight_input,conversion_ready],
             outputs=[profile,scenario_save_status,run,save_scenario,new_scenario_name,scenario_json,
-                     conversion_ready,conversion_status,scenario_apply_status,run_readiness,apply_scenario,run_select],
-            queue=False,cancels=[conversion_event]).then(
-            load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
+                     conversion_ready,conversion_status,scenario_apply_status,run_readiness,apply_scenario],
+            queue=False,cancels=[conversion_event])
         stop_conversion.click(stop_scenario_conversion,
             outputs=[scenario_json,conversion_ready,conversion_status,run,run_readiness,apply_scenario],
             cancels=[conversion_event],queue=False)
@@ -293,7 +291,8 @@ def create_ui():
             js=open_plot_js,
         )
         refresh_runs.click(refresh_run_choices,inputs=[run_select,delete_selection],
-            outputs=[run_select,delete_selection],queue=False)
+            outputs=[run_select,delete_selection],queue=False).then(
+            load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
         delete_selection.change(delete_button_state,inputs=[delete_selection,delete_all_runs,confirm_delete_runs],
             outputs=delete_runs_button,queue=False)
         delete_all_runs.change(delete_button_state,inputs=[delete_selection,delete_all_runs,confirm_delete_runs],
@@ -304,7 +303,7 @@ def create_ui():
             inputs=[delete_selection,delete_all_runs,confirm_delete_runs],
             outputs=[run_select,delete_selection,delete_all_runs,delete_runs_button,delete_status,
                      run_summary,run_routes,run_report,run_scenario,run_log,run_files,run_plot_select,run_plot_file],
-            queue=False)
+            queue=False).then(load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
         chat_input.submit(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=False)
         chat_send.click(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=False)
         def faq_handler(question):

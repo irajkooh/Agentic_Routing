@@ -70,9 +70,11 @@ def test_gradio_controls():
     assert any(d.get("inputs")==[toggle["id"]] and d.get("outputs")==[panel["id"]] for d in cfg["dependencies"])
     preset_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[profile["id"]])
     assert (profile["id"],"select") in preset_event.get("targets",[])
-    assert len(preset_event.get("outputs",[]))==31
+    assert len(preset_event.get("outputs",[]))==30
     assert provider["id"] not in preset_event.get("outputs",[])
     assert run["id"] in preset_event.get("outputs",[])
+    assert next(c for c in components if c["props"].get("label")=="Saved optimization run")["id"] not in preset_event.get("outputs",[])
+    assert not any(d.get("trigger_after")==preset_event["id"] for d in cfg["dependencies"])
     assert any(scenario_json["id"] in d.get("outputs",[]) for d in cfg["dependencies"])
     conversion_status=next(c for c in components if c["props"].get("value")=="Conversion status appears here.")
     convert_button=next(c for c in components if c["props"].get("value")=="Convert text to scenario JSON")
@@ -97,8 +99,11 @@ def test_gradio_controls():
     assert any(c["props"].get("label")=="Scenario field guide" for c in components)
     assert chat["props"]["type"]=="messages"
     assert provider["props"]["value"] in [choice[1] for choice in provider["props"]["choices"]]
-    assert any((save_scenario["id"],"click") in d.get("targets",[]) and len(d.get("outputs",[]))==12
-               for d in cfg["dependencies"] if d.get("api_name")=="save_dashboard_scenario")
+    save_event=next(d for d in cfg["dependencies"] if d.get("api_name")=="save_dashboard_scenario")
+    assert (save_scenario["id"],"click") in save_event.get("targets",[])
+    assert len(save_event.get("outputs",[]))==11
+    assert next(c for c in components if c["props"].get("label")=="Saved optimization run")["id"] not in save_event.get("outputs",[])
+    assert not any(d.get("trigger_after")==save_event["id"] for d in cfg["dependencies"])
     assert any((run["id"],"click") in d.get("targets",[]) for d in cfg["dependencies"])
     assert any((scenario_json["id"],"change") in d.get("targets",[]) and run["id"] in d.get("outputs",[])
                for d in cfg["dependencies"])
@@ -236,7 +241,7 @@ def test_dashboard_preset_can_be_saved_before_scenario_apply(monkeypatch):
     assert result[2]["interactive"] is False
     assert result[4]=="scenario_1"
     assert result[5]=="" and result[6] is False
-    assert result[11]["value"] is None
+    assert len(result)==11
 
 
 def test_selecting_scenario_preset_clears_previous_conversion_draft(monkeypatch):
@@ -249,12 +254,10 @@ def test_selecting_scenario_preset_clears_previous_conversion_draft(monkeypatch)
         "input_data":{"demand":[{"origin":"ORD","destination":"ATL","passengers":8}],
                       "flights":[{"origin":"ORD","destination":"ATL","capacity":10,"cost":100,"hours":2,"risk":.2}]},
     })
-    monkeypatch.setattr(callbacks,"latest_run_for_scenario",lambda name:None)
     values=callbacks.load_scenario_preset("weather preset")
-    assert len(values)==31
-    assert values[-3]==""
-    assert "fresh JSON draft" in values[-2]
-    assert values[-1]["value"] is None
+    assert len(values)==30
+    assert values[-2]==""
+    assert "fresh JSON draft" in values[-1]
 
 def test_dashboard_preset_validation_is_inline_and_provider_optional(monkeypatch):
     from Frontend import callbacks

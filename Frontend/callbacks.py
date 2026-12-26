@@ -251,7 +251,6 @@ def load_scenario_preset(name):
             gr.update(interactive=False),
             "",
             "Preset selected. Convert its planning note to create a fresh JSON draft.",
-            gr.update(value=latest_run_for_scenario(name)),
         )
     except (ValueError,ValidationError,TypeError,KeyError) as exc:
         raise gr.Error(str(exc)[:600]) from exc
@@ -283,7 +282,7 @@ def save_dashboard_scenario(name,request,cost,time,risk,spare,max_stops,max_hour
             "New preset selected. Convert its planning note to create a fresh JSON draft.",
             "Preset selected. Convert its planning note, review the JSON, and apply it before optimizing.",
             "🔒 **Not ready:** convert the new preset's planning note, review the JSON, then apply it.",
-            gr.update(interactive=False),gr.update(value=None),
+            gr.update(interactive=False),
         )
     except (ValueError,ValidationError,TypeError,KeyError,AttributeError,OSError) as exc:
         return (
@@ -291,7 +290,7 @@ def save_dashboard_scenario(name,request,cost,time,risk,spare,max_stops,max_hour
             f"Could not save this preset: {str(exc)[:500]} Check the name, scenario settings, and Inputs tables, then try again.",
             gr.update(interactive=conversion_ready is True),gr.update(interactive=True),
             name if isinstance(name,str) else "",
-            gr.update(),gr.update(),gr.update(),gr.update(),gr.update(),gr.update(),gr.update(),
+            gr.update(),gr.update(),gr.update(),gr.update(),gr.update(),gr.update(),
         )
 
 
@@ -344,9 +343,10 @@ def load_run_workspace(run_id,selected_profile=None):
     _, prediction_status, prediction_feedback = automatic_prediction_mode(
         scenario.weekend,scenario.weather,scenario.congestion,scenario.fuel_index
     )
-    context=(f"### Selected run: `{run_id}`\n"
-             f"Loaded its saved scenario, input tables, solver results, agent plan, logs, and plots into the workspace. "
-             f"Synthetic predictions were **{'used' if scenario.use_predictions else 'not used'}**.")
+    context=(f"### Active run: `{run_id}`\n"
+             f"This run's results, reports, agent trace, and saved snapshot stay active until another optimization or a run selection. "
+             f"Synthetic predictions were **{'used' if scenario.use_predictions else 'not used'}**. "
+             "Editable Optimize, Inputs, and Simulation controls are for the next optimization.")
     settings_context=(f"### Active run settings\nRun `{run_id}` · provider `{scenario.llm_provider}` · "
                       f"predictions **{'ON' if scenario.use_predictions else 'OFF'}** · "
                       f"solver status **{solution.get('status','UNKNOWN')}**. "
