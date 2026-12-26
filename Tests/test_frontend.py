@@ -1,5 +1,5 @@
 from Frontend.gradio_ui import create_ui
-from Frontend.callbacks import run_routing, require_scenario_apply, partial_service_guidance, automatic_prediction_mode
+from Frontend.callbacks import run_routing, require_scenario_apply, partial_service_guidance, automatic_prediction_mode, begin_optimization
 from Frontend.workflow_view import diagram_markup
 from Helpers.data_loader import load_inputs
 from Helpers.mermaid_utils import mermaid_source
@@ -117,6 +117,8 @@ def test_gradio_controls():
     prediction_step=next(d for d in cfg["dependencies"] if (run["id"],"click") in d.get("targets",[]))
     optimize_step=next(d for d in cfg["dependencies"] if d.get("trigger_after")==prediction_step["id"])
     assert prediction_feedback["id"] in prediction_step.get("outputs",[])
+    assert run["id"] in prediction_step.get("outputs",[])
+    assert "button.disabled = true" in prediction_step.get("js","")
     assert optimize_step.get("api_name")=="optimize" and run_picker["id"] in optimize_step.get("outputs",[])
     assert delete_picker["id"] in optimize_step.get("outputs",[])
     workspace_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[run_picker["id"],profile["id"]])
@@ -139,6 +141,14 @@ def test_pending_plain_language_scenario_disables_optimize_but_keeps_save_availa
     assert apply_update["interactive"] is False
     assert "Preset saving is available at any time" in message
     assert "Not ready" in readiness
+
+
+def test_optimize_click_immediately_locks_button_until_scenario_is_applied():
+    prediction_toggle,prediction_status,prediction_notice,run_update=begin_optimization(False,.3,.3,1.0)
+    assert prediction_toggle["value"] is False
+    assert "Prediction mode: OFF" in prediction_status
+    assert "Prediction decision: OFF" in prediction_notice
+    assert run_update["interactive"] is False
 
 
 @pytest.mark.parametrize("weekend,weather,congestion,fuel,expected", [

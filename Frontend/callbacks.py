@@ -35,6 +35,12 @@ def automatic_prediction_mode(weekend, weather, congestion, fuel):
     return gr.update(value=details["enabled"]), message, notice
 
 
+def begin_optimization(weekend, weather, congestion, fuel):
+    """Show the prediction choice and lock Optimize before the solver starts."""
+    return (*automatic_prediction_mode(weekend, weather, congestion, fuel),
+            gr.update(interactive=False))
+
+
 def _with_automatic_prediction_mode(scenario):
     enabled = should_use_predictions(
         weekend=scenario.weekend, weather=scenario.weather,

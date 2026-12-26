@@ -5,6 +5,7 @@ from pathlib import Path
 from Helpers.data_loader import load_inputs
 from Frontend.callbacks import (
     apply_scenario_json,
+    begin_optimization,
     automatic_prediction_mode,
     convert_request_to_scenario_json,
     invalidate_scenario_conversion,
@@ -55,7 +56,8 @@ def create_ui():
     with gr.Blocks(title="Agentic_Routing",theme=theme,css=css,analytics_enabled=False) as demo:
         gr.Markdown("# Agentic_Routing\nMulti-source passenger routing · Synthetic airline network",elem_id="app-title")
         with gr.Row():
-            run=gr.Button("Optimize routing",variant="primary",scale=2,interactive=False)
+            run=gr.Button("Optimize routing",variant="primary",scale=2,interactive=False,
+                          elem_id="optimize-routing")
             reset=gr.Button("Reset input tables",scale=1)
         run_readiness=gr.Markdown("🔒 **Not ready:** convert the planning note, review the JSON, then apply it.")
         prediction_feedback=gr.Markdown("Click **Optimize routing** to see the prediction decision before optimization starts.")
@@ -311,9 +313,19 @@ def create_ui():
             return respond
         for faq,button in zip(FAQS,faq_buttons):
             button.click(faq_handler(faq["question"]),inputs=[chatbot,provider],outputs=chatbot,queue=False)
-        run.click(automatic_prediction_mode,
+        disable_optimize_js="""(...values) => {
+            const root = document.getElementById("optimize-routing");
+            const button = root?.matches("button") ? root : root?.querySelector("button");
+            if (button) {
+                button.disabled = true;
+                button.setAttribute("aria-disabled", "true");
+            }
+            return values;
+        }"""
+        run.click(begin_optimization,
             inputs=[weekend,weather,congestion,fuel],
-            outputs=[predictions,prediction_mode_status,prediction_feedback],queue=False
+            outputs=[predictions,prediction_mode_status,prediction_feedback,run],
+            queue=False,js=disable_optimize_js
         ).then(run_routing,inputs=inputs,outputs=outputs,concurrency_limit=2,api_name="optimize").then(
             load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
         reset.click(lambda:(demand.copy(),flights.copy()),outputs=[demand_input,flight_input],queue=False)
