@@ -93,7 +93,7 @@ open in Chrome on a single click. Use the **Runs** tab to browse prior timestamp
 their reports, scenario snapshots, allocations and logs, and open or download plot files. Select
 several runs for deletion or choose **Delete all saved runs**.
 Run folder names use the computer's local date and time and include the numeric UTC offset, for
-example `20261224T153000-0600-optimization-a1b2c3d4`. The report and scenario metadata retain an
+example `20261226-10:56:30-UTC offset 06:00-optimization label 0d30c30e`. The report and scenario metadata retain an
 ISO 8601 UTC creation timestamp.
 Downloaded route allocation CSVs use UTF-8 with a BOM so spreadsheet apps display the arrow in
 route paths correctly.

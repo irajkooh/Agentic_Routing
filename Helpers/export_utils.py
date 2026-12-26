@@ -1,8 +1,8 @@
 import csv
 import json
-import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from Helpers.run_ids import create_run_id
 
 ROUTE_COLUMNS=["Origin","Destination","Path","Passengers","Cost/person",
                "Hours/person","Expected delayed legs/person"]
@@ -13,8 +13,7 @@ def export_solution(state, output_dir=None):
     repository=Path(__file__).resolve().parents[1]
     output_root=Path(output_dir) if output_dir is not None else repository/"Outputs"/"Runs"
     created_at=datetime.now(timezone.utc)
-    timestamp=datetime.now().astimezone().strftime("%Y%m%dT%H%M%S%z")
-    run_id=f"{timestamp}-optimization-{uuid.uuid4().hex[:8]}"
+    run_id=create_run_id("optimization")
     directory=output_root/run_id
     directory.mkdir(parents=True,exist_ok=False)
     safe_state=state

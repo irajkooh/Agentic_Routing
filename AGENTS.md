@@ -15,4 +15,4 @@ Offline training goes through Helpers.train_models. Preserve release metadata an
 Save nine run-specific plots via Helpers.plot_manager under Outputs/Runs/<run-id>/plots/.
 Do not commit generated Outputs/Runs/.
 Name each run with the machine's local timestamp and numeric UTC offset
-(YYYYMMDDTHHMMSS±HHMM); keep UTC creation metadata in the saved report.
+(YYYYMMDD-HH:MM:SS-UTC offset HH:MM); keep UTC creation metadata in the saved report.
