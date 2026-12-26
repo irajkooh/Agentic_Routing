@@ -59,6 +59,18 @@ def test_run_history_delete_selected_or_all_requires_confirmation(tmp_path,monke
     assert run_history.list_saved_runs()==[]
 
 
+def test_in_progress_run_is_not_listed_or_deleted_until_plot_bundle_finishes(tmp_path,monkeypatch):
+    run_id="20261224T200000-0600-optimization-running0001"
+    _write_run(tmp_path,run_id)
+    (tmp_path/run_id/"plots"/"plots.zip").unlink()
+    monkeypatch.setattr(run_history,"RUNS_ROOT",tmp_path)
+
+    assert run_history.list_saved_runs()==[]
+    with pytest.raises(Exception,match="Select one or more runs"):
+        run_history.delete_saved_runs([],True,True)
+    assert (tmp_path/run_id/"routing_report.json").is_file()
+
+
 def test_run_history_rejects_path_traversal(tmp_path,monkeypatch):
     monkeypatch.setattr(run_history,"RUNS_ROOT",tmp_path)
     with pytest.raises(ValueError,match="Choose a saved run"):

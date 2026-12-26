@@ -15,14 +15,20 @@ EMPTY_ROUTES = pd.DataFrame(columns=ROUTE_COLUMNS)
 
 
 def list_saved_runs():
-    """List complete run folders, newest first by their timestamped folder name."""
+    """List finished runs only; optimization output is hidden while its plots render."""
     if not RUNS_ROOT.is_dir():
         return []
+    required_files = (
+        "routing_report.json",
+        "scenario.json",
+        "route_allocations.csv",
+        "execution.log",
+        "plots/plots.zip",
+    )
     return sorted(
         (path.name for path in RUNS_ROOT.iterdir()
          if path.is_dir() and not path.is_symlink()
-         and (path / "routing_report.json").is_file()
-         and (path / "scenario.json").is_file()),
+         and all((path / relative).is_file() for relative in required_files)),
         reverse=True,
     )
 

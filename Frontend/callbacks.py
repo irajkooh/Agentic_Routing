@@ -1,6 +1,7 @@
 import pandas as pd
 import gradio as gr
 import shutil
+from pathlib import Path
 from pydantic import ValidationError
 from Backend.schemas import Scenario
 from Agents.tools import solve_routing
@@ -221,6 +222,12 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
                  if v["valid"] else "### No validated allocation released")
         try:
             plot_dir, plot_zip = save_run_plots(state,run_id=state["exports"]["run_id"])
+            required_outputs = (
+                state["exports"]["csv"], state["exports"]["json"],
+                state["exports"]["log"], state["exports"]["scenario"], str(plot_zip),
+            )
+            if not all(Path(path).is_file() for path in required_outputs):
+                raise ValueError("Some run files disappeared before the optimization finished. Optimize the route again.")
         except Exception:
             # A UI optimization is one paired run. Roll back the just-written
             # outputs if its plot bundle could not be completed.
