@@ -24,8 +24,11 @@ def main():
             target=stage/name
             target.parent.mkdir(parents=True,exist_ok=True)
             shutil.copy2(source,target)
-        HfApi(token=token).upload_folder(repo_id=f"{owner}/Agentic_Routing",repo_type="space",
-                                        folder_path=stage,commit_message="Deploy tested Agentic_Routing source",
-                                        delete_patterns=["Outputs/**"])
+        api=HfApi(token=token)
+        repo_id=f"{owner}/Agentic_Routing"
+        api.upload_folder(repo_id=repo_id,repo_type="space",
+                          folder_path=stage,commit_message="Deploy tested Agentic_Routing source",
+                          delete_patterns=["Outputs/**"])
+        api.restart_space(repo_id=repo_id)
 if __name__=="__main__":
     main()
