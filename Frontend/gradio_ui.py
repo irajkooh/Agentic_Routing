@@ -113,7 +113,8 @@ def create_ui():
                 results_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
                 routes=gr.Dataframe(headers=ROUTE_COLUMNS,interactive=False)
                 caps=gr.Plot(label="Flight capacity utilization")
-                validation=gr.JSON(label="Independent validation and metrics")
+                validation=gr.Code(language="json",lines=22,show_line_numbers=True,interactive=False,
+                                   label="Independent validation and metrics")
                 with gr.Row():
                     csv_export=gr.File(label="Route allocations (CSV)",interactive=False)
                     json_export=gr.File(label="Routing report (JSON)",interactive=False)
@@ -182,11 +183,13 @@ def create_ui():
                         run_routes=gr.Dataframe(value=initial_run[1],headers=ROUTE_COLUMNS,interactive=False,label="Route allocations")
                     with gr.Tab("Routing report"):
                         gr.Markdown("**Full run report** · Solver plan, route allocations, validation checks, and run metadata.")
-                        run_report=gr.JSON(value=json.loads(initial_run[2]),open=True,max_height=700,
+                        run_report=gr.Code(value=json.dumps(json.loads(initial_run[2]),ensure_ascii=False,indent=2),
+                                           language="json",lines=28,show_line_numbers=True,interactive=False,
                                            label="Routing report",elem_id="run-report-view")
                     with gr.Tab("Scenario and inputs"):
                         gr.Markdown("**Exact inputs used for this run** · Scenario settings, flight rows, and passenger demand rows.")
-                        run_scenario=gr.JSON(value=json.loads(initial_run[3]),open=True,max_height=700,
+                        run_scenario=gr.Code(value=json.dumps(json.loads(initial_run[3]),ensure_ascii=False,indent=2),
+                                             language="json",lines=28,show_line_numbers=True,interactive=False,
                                              label="Scenario and input snapshot",elem_id="run-scenario-view")
                     with gr.Tab("Execution log"):
                         gr.Markdown("**Run event trace** · Read-only log saved with this optimization.")

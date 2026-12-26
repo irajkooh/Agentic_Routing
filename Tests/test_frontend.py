@@ -36,6 +36,7 @@ def test_gradio_controls():
     chat=next(c for c in components if c["props"].get("elem_id")=="system-help-chat")
     report_view=next(c for c in components if c["props"].get("elem_id")=="run-report-view")
     scenario_view=next(c for c in components if c["props"].get("elem_id")=="run-scenario-view")
+    validation_view=next(c for c in components if c["props"].get("label")=="Independent validation and metrics")
     log_view=next(c for c in components if c["props"].get("elem_id")=="run-log-view")
     provider=next(c for c in components if c["props"].get("label","").startswith("LLM provider"))
     prediction_feedback=next(c for c in components if c["props"].get("elem_id")=="prediction-feedback")
@@ -48,9 +49,11 @@ def test_gradio_controls():
                    and c["props"]["value"].startswith("Save the current settings"))
     assert toggle["props"]["value"] is True
     assert main_tabs["type"]=="tabs"
-    assert report_view["type"]==scenario_view["type"]=="json"
-    assert report_view["props"]["open"] is True
-    assert scenario_view["props"]["open"] is True
+    assert report_view["type"]==scenario_view["type"]=="code"
+    assert report_view["props"]["language"]==scenario_view["props"]["language"]=="json"
+    assert validation_view["type"]=="code" and validation_view["props"]["language"]=="json"
+    assert report_view["props"]["interactive"] is False
+    assert scenario_view["props"]["interactive"] is False
     assert log_view["type"]=="code"
     assert log_view["props"]["interactive"] is False
     assert not any(c["props"].get("elem_id") in {"dashboard-run-plots", "dashboard-run-select",
@@ -333,6 +336,8 @@ def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkey
     assert "run-id" in values[5]
     assert values[9]=="### Validated saved result"
     assert values[11]=="Saved run plan" and values[12]=="Saved agent event"
+    assert json.loads(values[16])==report["validation"]
+    assert "\n  \"capacity\": [" in values[16] and "root=" not in values[16]
     assert values[23]=="Run specific scenario"
     assert values[33]==1.25
     assert values[41].iloc[0].passengers==8
@@ -341,8 +346,10 @@ def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkey
     assert values[44] is False
     assert values[48]["interactive"] is False
     assert values[53]=="Run summary"
-    assert values[55]==report
-    assert values[56]["scenario"]["request"]=="Run specific scenario"
+    assert json.loads(values[55])==report
+    assert json.loads(values[56])["scenario"]["request"]=="Run specific scenario"
+    assert "\n  \"validation\": {" in values[55]
+    assert "\n  \"input_data\": {" in values[56]
     assert values[61].startswith("### Active run settings")
     assert "Prediction decision: ON" in values[52]
 
@@ -368,7 +375,9 @@ def test_callback_and_exports(tmp_path,monkeypatch):
         lambda:[path.name for path in output_root.iterdir() if path.is_dir()])
     _,flights,demand=load_inputs()
     result=run_routing("Test",demand,flights,50,30,20,0,1,12,1,"None",100,1,False,False,False,.3,.3,1,15,"none",None,True)
-    assert result[7]["valid"] and result[7]["served"]==800
+    validation=json.loads(result[7])
+    assert validation["valid"] and validation["served"]==800
+    assert "\n  \"capacity\": [" in result[7] and "root=" not in result[7]
     assert Path(result[8]).read_text(encoding="utf-8-sig").startswith("Origin,Destination")
     assert json.loads(Path(result[9]).read_text())["validation"]["valid"]
     assert Path(result[8]).parent == Path(result[9]).parent == Path(result[11]).parent

@@ -366,7 +366,8 @@ def load_run_workspace(run_id,selected_profile=None):
          f"{validation.get('mean_hours',0):.2f} h mean journey" if validation.get("valid")
          else "### No validated allocation released"),
         plan,log,details[1],network_plot(airport_data,flights.to_dict("records"),loads),
-        capacity_plot(validation.get("capacity",[])),validation,
+        capacity_plot(validation.get("capacity",[])),
+        json.dumps(validation,ensure_ascii=False,indent=2),
         file_by_name.get("route_allocations.csv"),file_by_name.get("routing_report.json"),
         file_by_name.get("plots.zip"),file_by_name.get("execution.log"),file_by_name.get("scenario.json"),
         gr.update(value=profile_name),*scenario_to_control_values(scenario)[:-1],
@@ -376,7 +377,10 @@ def load_run_workspace(run_id,selected_profile=None):
         "Viewing the selected run snapshot. Convert and apply a fresh draft before optimizing again.",
         gr.update(interactive=False),gr.update(interactive=True),gr.update(interactive=False),
         prediction_status,prediction_feedback,
-        details[0],details[1],report_data,snapshot,details[4],details[5],details[6],details[7],
+        details[0],details[1],
+        json.dumps(report_data,ensure_ascii=False,indent=2),
+        json.dumps(snapshot,ensure_ascii=False,indent=2),
+        details[4],details[5],details[6],details[7],
         settings_context,
     )
 
@@ -441,7 +445,8 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
         run_id=state["exports"]["run_id"]
         saved_runs=list_saved_runs()
         return (report,metrics,state["plan"],"\n".join(state["execution_log"]),
-                table,network_plot(airports,state["flights"],load),capacity_plot(safe_caps),v,csv_path,json_path,
+                table,network_plot(airports,state["flights"],load),capacity_plot(safe_caps),
+                json.dumps(v,ensure_ascii=False,indent=2),csv_path,json_path,
                 str(plot_zip),state["exports"]["log"],state["exports"]["scenario"],
                 gr.update(choices=saved_runs,value=run_id),
                 gr.update(choices=saved_runs,value=[]))
