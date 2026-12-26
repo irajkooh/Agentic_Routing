@@ -12,7 +12,7 @@ All repository-authored LLM prompts and default example requests belong in Promp
 
 Use approved pre-trained model artifacts at inference; never train during a routing request.
 Offline training goes through Helpers.train_models. Preserve release metadata and evaluation.
-Save nine run-specific plots via Helpers.plot_manager under Outputs/Runs/<run-id>/plots/.
-Do not commit generated Outputs/Runs/.
+Save nine run-specific plots via Helpers.plot_manager under Optimized_Runs/<run-id>/plots/.
+Do not commit generated Optimized_Runs/.
 Name each run with the machine's local timestamp and numeric UTC offset
 (YYYYMMDD HH:MM:SS-UTC offset ±HH:MM-optimization <suffix>); keep UTC creation metadata in the saved report.

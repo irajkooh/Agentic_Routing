@@ -2,7 +2,7 @@
 import os
 
 from Frontend.gradio_ui import create_ui
-from Helpers.run_history import RUNS_ROOT
+from Helpers.run_history import OPTIMIZED_RUNS_ROOT
 
 
 demo = create_ui()
@@ -15,5 +15,5 @@ if __name__ == "__main__":
         share=False,
         show_error=True,
         inbrowser=True,
-        allowed_paths=[str(RUNS_ROOT.resolve())],
+        allowed_paths=[str(OPTIMIZED_RUNS_ROOT.resolve())],
     )

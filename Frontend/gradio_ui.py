@@ -25,7 +25,7 @@ from Helpers.scenario_profiles import (
 )
 from Frontend.system_chat import FAQS, chat_answer, submit_chat_question
 from Helpers.run_history import (
-    RUNS_ROOT,
+    OPTIMIZED_RUNS_ROOT,
     delete_button_state,
     delete_saved_runs,
     list_saved_runs,
@@ -145,7 +145,7 @@ def create_ui():
                 plan=gr.Textbox(label="Supervisor interpretation",interactive=False,lines=3)
                 log=gr.Textbox(label="Execution log",interactive=False,lines=12)
             with gr.Tab("Runs"):
-                gr.Markdown("Browse timestamped optimization folders and inspect the same reports, inputs, logs, and plots saved under `Outputs/Runs/`.")
+                gr.Markdown("Browse timestamped optimization folders and inspect the reports, inputs, logs, and plots saved directly under `Optimized_Runs/`.")
                 with gr.Row():
                     run_select=gr.Dropdown(choices=run_choices,value=selected_run,label="Saved optimization run",scale=4)
                     refresh_runs=gr.Button("Refresh runs",scale=1)
@@ -158,7 +158,7 @@ def create_ui():
                     delete_runs_button=gr.Button("Delete selected runs",variant="stop",interactive=False,scale=2)
                 delete_status=gr.Markdown()
                 run_summary=gr.Markdown(value=initial_run[0])
-                with gr.Accordion("Saved run files (same contents as Outputs/Runs)",open=False):
+                with gr.Accordion("Saved run files (same contents as Optimized_Runs)",open=False):
                     run_files=gr.File(value=initial_run[5],label="Run files and plot files",file_count="multiple",interactive=False)
                 with gr.Tabs():
                     with gr.Tab("Solution"):
@@ -229,7 +229,7 @@ def create_ui():
         scenario_json.change(require_scenario_apply,outputs=[run,save_scenario,scenario_apply_status,run_readiness],queue=False)
         run_select.change(load_run_details,inputs=run_select,
             outputs=[run_summary,run_routes,run_report,run_scenario,run_log,run_files,run_plot_select,run_plot_file],queue=False)
-        plot_root_js=json.dumps(str(RUNS_ROOT.resolve()))
+        plot_root_js=json.dumps(str(OPTIMIZED_RUNS_ROOT.resolve()))
         open_plot_js=f"""(runId, plotName) => {{
             const plotRoot = {plot_root_js};
             if (runId && plotName && /\\.(html|svg)$/i.test(plotName)) {{

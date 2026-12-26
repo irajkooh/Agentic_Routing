@@ -10,13 +10,13 @@ from Helpers.config import ROOT
 from Helpers.export_utils import ROUTE_COLUMNS
 
 
-RUNS_ROOT = ROOT / "Outputs" / "Runs"
+OPTIMIZED_RUNS_ROOT = ROOT / "Optimized_Runs"
 EMPTY_ROUTES = pd.DataFrame(columns=ROUTE_COLUMNS)
 
 
 def list_saved_runs():
     """List finished runs only; optimization output is hidden while its plots render."""
-    if not RUNS_ROOT.is_dir():
+    if not OPTIMIZED_RUNS_ROOT.is_dir():
         return []
     required_files = (
         "routing_report.json",
@@ -26,7 +26,7 @@ def list_saved_runs():
         "plots/plots.zip",
     )
     return sorted(
-        (path.name for path in RUNS_ROOT.iterdir()
+        (path.name for path in OPTIMIZED_RUNS_ROOT.iterdir()
          if path.is_dir() and not path.is_symlink()
          and all((path / relative).is_file() for relative in required_files)),
         reverse=True,
@@ -36,7 +36,7 @@ def list_saved_runs():
 def _run_directory(run_id):
     if not isinstance(run_id, str) or not run_id or Path(run_id).name != run_id:
         raise ValueError("Choose a saved run from the list.")
-    root = RUNS_ROOT.resolve()
+    root = OPTIMIZED_RUNS_ROOT.resolve()
     directory = (root / run_id).resolve()
     if directory.parent != root or not directory.is_dir() or run_id not in list_saved_runs():
         raise ValueError("That saved run is no longer available. Refresh the run list.")

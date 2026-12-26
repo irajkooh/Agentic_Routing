@@ -10,7 +10,7 @@ from Helpers.plot_manager import _network_figure
 
 def test_plots_per_run(tmp_path):
     s=solve_routing()
-    runs=tmp_path/"Outputs"/"Runs"
+    runs=tmp_path/"Optimized_Runs"
     assert not runs.exists()
     d1,z1=save_run_plots(s,root=runs)
     d2,z2=save_run_plots(s,root=runs,kind="startup")

@@ -15,14 +15,14 @@ def test_mermaid():
     assert (ROOT/"Frontend/workflow.mmd").read_text()==source
     assert "<svg" in diagram_markup()
 
-def test_app_ui_starts_without_outputs_directory(tmp_path,monkeypatch):
+def test_app_ui_starts_without_optimized_runs_directory(tmp_path,monkeypatch):
     from Frontend import gradio_ui
-    missing_outputs=tmp_path/"Outputs"
-    monkeypatch.setattr(gradio_ui,"RUNS_ROOT",missing_outputs/"Runs")
+    missing_runs=tmp_path/"Optimized_Runs"
+    monkeypatch.setattr(gradio_ui,"OPTIMIZED_RUNS_ROOT",missing_runs)
     monkeypatch.setattr(gradio_ui,"list_saved_runs",lambda:[])
     demo=create_ui()
     assert demo is not None
-    assert not missing_outputs.exists()
+    assert not missing_runs.exists()
 
 def test_gradio_controls():
     demo=create_ui()
@@ -169,7 +169,7 @@ def test_callback_and_exports():
     assert Path(result[8]).read_text(encoding="utf-8-sig").startswith("Origin,Destination")
     assert json.loads(Path(result[9]).read_text())["validation"]["valid"]
     assert Path(result[8]).parent == Path(result[9]).parent == Path(result[11]).parent
-    assert Path(result[8]).parent.parent == ROOT/"Outputs"/"Runs"
+    assert Path(result[8]).parent.parent == ROOT/"Optimized_Runs"
     assert "Optimization:" in Path(result[11]).read_text()
     snapshot=json.loads(Path(result[12]).read_text())
     assert Path(result[12]).parent == Path(result[8]).parent

@@ -11,7 +11,7 @@ __pycache__/
 .gradio/
 .cache/
 .DS_Store
-Outputs/Runs/
+/Optimized_Runs/
 Trained-models/**/*.pkl
 Trained-models/**/*.joblib
 !Trained-models/Demand/demand_model.joblib
@@ -20,4 +20,4 @@ Trained-models/**/*.joblib
 Trained-models/**/*.pt
 
 # Offline candidate releases (promote only approved model files).
-Outputs/Models/
+Optimized_Runs/Models/

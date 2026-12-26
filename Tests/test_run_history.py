@@ -27,7 +27,7 @@ def _write_run(root, run_id):
 def test_run_history_lists_and_loads_timestamped_artifacts(tmp_path,monkeypatch):
     run_id="20261224T180000Z-optimization-test0001"
     _write_run(tmp_path,run_id)
-    monkeypatch.setattr(run_history,"RUNS_ROOT",tmp_path)
+    monkeypatch.setattr(run_history,"OPTIMIZED_RUNS_ROOT",tmp_path)
     assert run_history.list_saved_runs()==[run_id]
     summary,routes,report,scenario,log,files,plots,plot=run_history.load_run_details(run_id)
     assert run_id in summary and "OPTIMAL" in summary
@@ -48,7 +48,7 @@ def test_run_history_delete_selected_or_all_requires_confirmation(tmp_path,monke
     second="20261224T190000Z-optimization-second001"
     _write_run(tmp_path,first)
     _write_run(tmp_path,second)
-    monkeypatch.setattr(run_history,"RUNS_ROOT",tmp_path)
+    monkeypatch.setattr(run_history,"OPTIMIZED_RUNS_ROOT",tmp_path)
     with pytest.raises(Exception,match="confirmation box"):
         run_history.delete_saved_runs([first],False,False)
     result=run_history.delete_saved_runs([first],False,True)
@@ -63,7 +63,7 @@ def test_in_progress_run_is_not_listed_or_deleted_until_plot_bundle_finishes(tmp
     run_id="20261224T200000-0600-optimization-running0001"
     _write_run(tmp_path,run_id)
     (tmp_path/run_id/"plots"/"plots.zip").unlink()
-    monkeypatch.setattr(run_history,"RUNS_ROOT",tmp_path)
+    monkeypatch.setattr(run_history,"OPTIMIZED_RUNS_ROOT",tmp_path)
 
     assert run_history.list_saved_runs()==[]
     with pytest.raises(Exception,match="Select one or more runs"):
@@ -72,6 +72,6 @@ def test_in_progress_run_is_not_listed_or_deleted_until_plot_bundle_finishes(tmp
 
 
 def test_run_history_rejects_path_traversal(tmp_path,monkeypatch):
-    monkeypatch.setattr(run_history,"RUNS_ROOT",tmp_path)
+    monkeypatch.setattr(run_history,"OPTIMIZED_RUNS_ROOT",tmp_path)
     with pytest.raises(ValueError,match="Choose a saved run"):
         run_history.load_run_details("../outside")

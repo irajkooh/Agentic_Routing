@@ -71,7 +71,7 @@ Edit a JSON preset before launching, or adjust the Optimize tab settings and Inp
 input rows. New preset filenames append the local creation date/time and numeric UTC offset; the
 original name and both local and UTC creation times stay in the JSON. Reusing a name creates another
 timestamped preset instead of replacing the earlier one. The exact effective
-scenario and submitted flight and demand inputs are saved to `Outputs/Runs/<run-id>/scenario.json`.
+scenario and submitted flight and demand inputs are saved to `Optimized_Runs/<run-id>/scenario.json`.
 Use the field guide in [Scenarios/README.md](Scenarios/README.md) for units, ranges, and examples,
 or describe the scenario in plain language in the Optimize tab and convert it to reviewable JSON. Time-window
 airport closures are applied as full-scenario closures with a clear warning because this pilot has
@@ -84,11 +84,11 @@ does not enable optimization; convert its planning note, review the JSON, and ap
 ### Model release and plots
 The Settings tab displays the shipped model versions and held-out metrics. See
 [Trained-models/README.md](Trained-models/README.md) for offline training and promotion.
-To train a separate candidate: `python -m Helpers.train_models --output-dir Outputs/Models/candidate`.
+To train a separate candidate: `python -m Helpers.train_models --output-dir Optimized_Runs/Models/candidate`.
 Serving always loads the approved artifacts; stop the app before any replacement and restart it.
 
 The app starts without creating plot files or requiring a Runs folder. Each completed optimization
-creates `Outputs/Runs/<run-id>/` with the allocation, report, log, scenario snapshot, and a `plots/`
+creates `Optimized_Runs/<run-id>/` with the allocation, report, log, scenario snapshot, and a `plots/`
 subfolder containing nine interactive HTML reports and nine SVG previews. Open the HTML or SVG
 files in that run's `plots/` folder. With the recommended VS Code extension installed, HTML reports
 open in Chrome on a single click. Use the **Runs** tab to browse prior timestamped runs, inspect
@@ -139,10 +139,10 @@ see the deployment guide for its best-effort limits.
 - Data: reproducible synthetic CSV tables and configuration examples.
 - Scenarios: editable JSON presets in the project root. Edit them before launch or create a preset
   from the Optimize tab using its current settings and input tables.
-- Outputs: each optimization creates a timestamped folder in `Outputs/Runs/` containing its
+- Run outputs: each optimization creates a timestamped folder directly in `Optimized_Runs/` containing its
   allocation CSV, JSON report, execution log, and `scenario.json` with its exact settings and input
   rows. The Runs tab browses these folders and can delete selected runs or all saved runs.
-- Run plots: nine HTML reports and SVG previews in `Outputs/Runs/<run-id>/plots/`, beside the other
+- Run plots: nine HTML reports and SVG previews in `Optimized_Runs/<run-id>/plots/`, beside the other
   artifacts for that optimization.
 - Route allocation CSV files use UTF-8 with a BOM so spreadsheet apps recognize Unicode arrows.
 - Trained-models: pre-trained joblib models with checksums, metadata and held-out evaluation.

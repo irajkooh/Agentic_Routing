@@ -7,7 +7,7 @@ from Helpers.export_utils import export_solution
 
 
 def test_export_solution_creates_missing_runs_folder(tmp_path):
-    runs_root = tmp_path / "Outputs" / "Runs"
+    runs_root = tmp_path / "Optimized_Runs"
     state = {
         "plan": "Test plan",
         "solution": {"allocations": []},

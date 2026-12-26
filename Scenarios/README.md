@@ -78,7 +78,7 @@ scenario JSON**, review or edit the JSON, then choose **Apply JSON to controls**
 requires a configured provider. Prompts and role instructions are stored in `Prompts/`.
 
 After each optimization, the app saves the exact effective settings and selected preset name as
-`Outputs/Runs/<run-id>/scenario.json`, alongside that run's allocation, report, and execution log.
+`Optimized_Runs/<run-id>/scenario.json`, alongside that run's allocation, report, and execution log.
 The run ID begins with local date and time and a signed UTC offset
 (`YYYYMMDD HH:MM:SS-UTC offset ±HH:MM-optimization <suffix>`);
 the saved metadata also includes the UTC creation time.
