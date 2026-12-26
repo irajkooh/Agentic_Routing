@@ -47,10 +47,10 @@ def test_gradio_controls():
                    and c["props"]["value"].startswith("Save the current settings"))
     assert toggle["props"]["value"] is True
     assert main_tabs["type"]=="tabs"
-    assert report_view["type"]==scenario_view["type"]==log_view["type"]=="code"
-    assert report_view["props"]["language"]==scenario_view["props"]["language"]=="json"
-    assert report_view["props"]["interactive"] is False
-    assert scenario_view["props"]["interactive"] is False
+    assert report_view["type"]==scenario_view["type"]=="json"
+    assert report_view["props"]["open"] is True
+    assert scenario_view["props"]["open"] is True
+    assert log_view["type"]=="code"
     assert log_view["props"]["interactive"] is False
     assert not any(c["props"].get("elem_id") in {"dashboard-run-plots", "dashboard-run-select",
                                                     "dashboard-plot-select", "dashboard-plot-file"}
@@ -312,6 +312,8 @@ def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkey
     values=callbacks.load_run_workspace("run-id")
     assert len(values)==62
     assert "run-id" in values[0]
+    assert "run-id" in values[3]
+    assert "run-id" in values[5]
     assert values[9]=="### Validated saved result"
     assert values[11]=="Saved run plan" and values[12]=="Saved agent event"
     assert values[23]=="Run specific scenario"
@@ -322,17 +324,30 @@ def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkey
     assert values[44] is False
     assert values[48]["interactive"] is False
     assert values[53]=="Run summary"
-    assert json.loads(values[55])==report
+    assert values[55]==report
+    assert values[56]["scenario"]["request"]=="Run specific scenario"
     assert values[61].startswith("### Active run settings")
 
-def test_callback_and_exports():
+def test_callback_and_exports(tmp_path,monkeypatch):
+    from Agents import tools
+    from Frontend import callbacks
+    from Helpers.export_utils import export_solution
+    from Helpers.plot_manager import save_run_plots
+
+    output_root=tmp_path/"Optimized_Runs"
+    monkeypatch.setattr(tools,"export_solution",
+        lambda state:export_solution(state,output_dir=output_root))
+    monkeypatch.setattr(callbacks,"save_run_plots",
+        lambda state,run_id:save_run_plots(state,root=output_root,run_id=run_id))
+    monkeypatch.setattr(callbacks,"list_saved_runs",
+        lambda:[path.name for path in output_root.iterdir() if path.is_dir()])
     _,flights,demand=load_inputs()
     result=run_routing("Test",demand,flights,50,30,20,0,1,12,1,"None",100,1,False,False,False,.3,.3,1,15,"none",None,True)
     assert result[7]["valid"] and result[7]["served"]==800
     assert Path(result[8]).read_text(encoding="utf-8-sig").startswith("Origin,Destination")
     assert json.loads(Path(result[9]).read_text())["validation"]["valid"]
     assert Path(result[8]).parent == Path(result[9]).parent == Path(result[11]).parent
-    assert Path(result[8]).parent.parent == ROOT/"Optimized_Runs"
+    assert Path(result[8]).parent.parent == output_root
     assert "Optimization:" in Path(result[11]).read_text()
     assert "Prediction mode: OFF" in Path(result[11]).read_text()
     snapshot=json.loads(Path(result[12]).read_text())

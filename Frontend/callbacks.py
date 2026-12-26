@@ -318,7 +318,7 @@ def load_run_workspace(run_id,selected_profile=None):
         "No saved run snapshot is applied.",
         gr.update(interactive=False),gr.update(interactive=True),gr.update(interactive=False),
         gr.update(),"Click **Optimize routing** to see the prediction decision before optimization starts.",
-            "No saved run selected.",pd.DataFrame(columns=ROUTE_COLUMNS),"{}","{}","",[],
+            "No saved run selected.",pd.DataFrame(columns=ROUTE_COLUMNS),{},{},"",[],
             gr.update(choices=[],value=None),None,
             settings_context,
         )
@@ -373,7 +373,7 @@ def load_run_workspace(run_id,selected_profile=None):
         "Viewing the selected run snapshot. Convert and apply a fresh draft before optimizing again.",
         gr.update(interactive=False),gr.update(interactive=True),gr.update(interactive=False),
         prediction_status,prediction_feedback,
-        details[0],details[1],details[2],details[3],details[4],details[5],details[6],details[7],
+        details[0],details[1],report_data,snapshot,details[4],details[5],details[6],details[7],
         settings_context,
     )
 

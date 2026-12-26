@@ -181,12 +181,12 @@ def create_ui():
                         run_routes=gr.Dataframe(value=initial_run[1],headers=ROUTE_COLUMNS,interactive=False,label="Route allocations")
                     with gr.Tab("Routing report"):
                         gr.Markdown("**Full run report** · Solver plan, route allocations, validation checks, and run metadata.")
-                        run_report=gr.Code(value=initial_run[2],language="json",lines=14,show_line_numbers=True,
-                                           interactive=False,label="Routing report",elem_id="run-report-view")
+                        run_report=gr.JSON(value=json.loads(initial_run[2]),open=True,max_height=700,
+                                           label="Routing report",elem_id="run-report-view")
                     with gr.Tab("Scenario and inputs"):
                         gr.Markdown("**Exact inputs used for this run** · Scenario settings, flight rows, and passenger demand rows.")
-                        run_scenario=gr.Code(value=initial_run[3],language="json",lines=14,show_line_numbers=True,
-                                             interactive=False,label="Scenario and input snapshot",elem_id="run-scenario-view")
+                        run_scenario=gr.JSON(value=json.loads(initial_run[3]),open=True,max_height=700,
+                                             label="Scenario and input snapshot",elem_id="run-scenario-view")
                     with gr.Tab("Execution log"):
                         gr.Markdown("**Run event trace** · Read-only log saved with this optimization.")
                         run_log=gr.Code(value=initial_run[4],language="shell",lines=14,show_line_numbers=True,
