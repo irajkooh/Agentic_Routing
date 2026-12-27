@@ -35,15 +35,30 @@ def chat_answer(question, history, provider):
     """Retrieve current Data/Docs passages and answer only from those sources."""
     from LLMs.llm_factory import answer_system_question
     from Helpers.knowledge_base import format_knowledge, retrieve_knowledge
+    from Frontend.settings import allowed_providers
 
     messages = list(history or [])
     question = str(question or "").strip()
     if not question:
         return messages
+    configured = [item for item in allowed_providers() if item != "none"]
+    if not provider and len(configured) == 1:
+        provider = configured[0]
     if provider in ("ollama", "openai"):
         try:
-            passages = retrieve_knowledge(question)
-            answer = answer_system_question(question, format_knowledge(passages), provider)
+            previous_questions = [
+                str(item.get("content", "")).strip()
+                for item in messages[-6:]
+                if item.get("role") == "user" and str(item.get("content", "")).strip()
+            ][-2:]
+            retrieval_query = question
+            if previous_questions and re.search(r"^\s*(it|that|this|those|they|them|these|why|how|what about)\b", question.lower()):
+                retrieval_query = "Prior questions: " + " | ".join(previous_questions) + "\nCurrent question: " + question
+            passages = retrieve_knowledge(retrieval_query, limit=8)
+            answer = answer_system_question(
+                question, format_knowledge(passages), provider,
+                conversation_history=messages[-6:],
+            )
         except ValueError as exc:
             answer = f"I couldn't answer that just now: {exc}"
         except Exception as exc:

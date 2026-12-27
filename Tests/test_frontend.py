@@ -84,7 +84,7 @@ def test_gradio_controls():
     assert network["id"] in preset_event.get("outputs",[])
     preset_workspace=next(d for d in cfg["dependencies"] if d.get("trigger_after")==preset_event["id"])
     assert preset_workspace.get("api_name")=="load_run_workspace"
-    assert len(preset_workspace["outputs"])==62
+    assert len(preset_workspace["outputs"])==61
     assert any(scenario_json["id"] in d.get("outputs",[]) for d in cfg["dependencies"])
     conversion_status=next(c for c in components if c["props"].get("value")=="Conversion status appears here.")
     convert_button=next(c for c in components if c["props"].get("value")=="Convert text to scenario JSON")
@@ -145,7 +145,7 @@ def test_gradio_controls():
     assert run_picker["id"] in optimize_step.get("outputs",[])
     assert delete_picker["id"] in optimize_step.get("outputs",[])
     workspace_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[run_picker["id"],profile["id"]])
-    assert workspace_event.get("api_name")=="load_run_workspace" and len(workspace_event["outputs"])==62
+    assert workspace_event.get("api_name")=="load_run_workspace" and len(workspace_event["outputs"])==61
     assert profile["props"].get("value") is None
     assert run_picker["props"].get("value") is None
     plot_picker=next(c for c in components if c["props"].get("label")=="Select plot")
@@ -154,8 +154,12 @@ def test_gradio_controls():
     assert provider_picker["props"].get("value") is None
     assert next(c for c in components if c["props"].get("label")=="Airport closure")["props"].get("value") is None
     workflow_context=next(c for c in components if str(c["props"].get("value","")).startswith("### Scenario workspace"))
-    chat_context=next(c for c in components if c["type"]=="markdown" and "Chat answers use the project knowledge base" in str(c["props"].get("value","")))
-    for component_id in (workflow_context["id"],chat_context["id"],workspace_context["id"],settings_context["id"],report_view["id"],
+    chat_context=next(c for c in components if c["type"]=="markdown" and "Independent of the selected optimization run" in str(c["props"].get("value","")))
+    assert chat_context["id"] not in workspace_event["outputs"]
+    chat_send=next(c for c in components if c["props"].get("value")=="Ask")
+    chat_send_event=next(d for d in cfg["dependencies"] if (chat_send["id"],"click") in d.get("targets",[]))
+    assert chat_send_event.get("queue") is True
+    for component_id in (workflow_context["id"],workspace_context["id"],settings_context["id"],report_view["id"],
                          scenario_view["id"],log_view["id"]):
         assert component_id in workspace_event["outputs"]
     plot_picker=next(c for c in components if c["props"].get("label")=="Select plot")
@@ -362,39 +366,39 @@ def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkey
     monkeypatch.setattr(callbacks,"load_run_details",lambda run_id: details)
 
     values=callbacks.load_run_workspace("run-id")
-    assert len(values)==62
+    assert len(values)==61
     assert "run-id" in values[0]
     assert "run-id" in values[3]
     assert "run-id" in values[5]
-    assert values[9]=="### Validated saved result"
-    assert values[11]=="Saved run plan" and values[12]=="Saved agent event"
-    assert json.loads(values[16])==report["validation"]
-    assert "\n  \"capacity\": [" in values[16] and "root=" not in values[16]
-    assert values[23]=="Run specific scenario"
-    assert values[33]==1.25
-    assert values[41].iloc[0].passengers==8
-    assert values[42].iloc[0].origin=="ORD"
-    assert values[43]==""
-    assert values[44] is False
-    assert values[48]["interactive"] is False
-    assert values[53]=="Run summary"
-    assert json.loads(values[55])==report
-    assert json.loads(values[56])["scenario"]["request"]=="Run specific scenario"
-    assert "\n  \"validation\": {" in values[55]
-    assert "\n  \"input_data\": {" in values[56]
-    assert values[59]["value"] is None and values[60] is None
-    assert values[61].startswith("### Active run settings")
-    assert "Prediction decision: ON" in values[52]
+    assert values[8]=="### Validated saved result"
+    assert values[10]=="Saved run plan" and values[11]=="Saved agent event"
+    assert json.loads(values[15])==report["validation"]
+    assert "\n  \"capacity\": [" in values[15] and "root=" not in values[15]
+    assert values[22]=="Run specific scenario"
+    assert values[32]==1.25
+    assert values[40].iloc[0].passengers==8
+    assert values[41].iloc[0].origin=="ORD"
+    assert values[42]==""
+    assert values[43] is False
+    assert values[47]["interactive"] is False
+    assert values[52]=="Run summary"
+    assert json.loads(values[54])==report
+    assert json.loads(values[55])["scenario"]["request"]=="Run specific scenario"
+    assert "\n  \"validation\": {" in values[54]
+    assert "\n  \"input_data\": {" in values[55]
+    assert values[58]["value"] is None and values[59] is None
+    assert values[60].startswith("### Active run settings")
+    assert "Prediction decision: ON" in values[51]
 
 
 def test_empty_workspace_has_no_prediction_decision():
     from Frontend import callbacks
     values=callbacks.load_run_workspace(None)
-    assert len(values)==62
-    assert values[14] is None
-    assert values[51]=="" and values[52]==""
-    assert values[55]=="" and values[56]==""
-    assert values[59]["value"] is None and values[60] is None
+    assert len(values)==61
+    assert values[13] is None
+    assert values[50]=="" and values[51]==""
+    assert values[54]=="" and values[55]==""
+    assert values[58]["value"] is None and values[59] is None
 
 def test_callback_and_exports(tmp_path,monkeypatch):
     from Frontend import callbacks

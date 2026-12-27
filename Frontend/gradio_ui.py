@@ -122,8 +122,8 @@ def create_ui():
                     log_export=gr.File(label="Execution log (TXT)",interactive=False)
                     scenario_export=gr.File(label="Scenario used (JSON)",interactive=False)
             with gr.Tab("Chat"):
-                chat_workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected. Chat answers use the project knowledge base.")
-                gr.Markdown("Ask about the Agentic_Routing pilot. Answers use the current files in `Data/` and `Docs/`, cite their sources, and say when the knowledge base does not contain the answer. Select a configured provider in Settings.")
+                chat_workspace_context=gr.Markdown("### Project knowledge chat\nIndependent of the selected optimization run. Chat searches the full set of PDFs in `Docs/` and project data files, then cites retrieved sources.")
+                gr.Markdown("Ask about the Agentic_Routing pilot. Answers use the current files in `Data/` and `Docs/`, cite their sources, and say when the knowledge base does not contain the answer. If one LLM provider is configured, Chat uses it automatically. If multiple providers are available, select one in the Optimize tab.")
                 chatbot=gr.Chatbot(type="messages",height=420,
                     value=[{"role":"assistant","content":"Hi! Ask me about the agents, scenarios, optimization, predictions, or saved results."}],
                     elem_id="system-help-chat",allow_tags=False)
@@ -237,8 +237,7 @@ def create_ui():
         profile_controls=[request,cost,time,risk,spare,max_stops,max_hours,connection,closed,cap_factor,
                           demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit]
         workspace_outputs=[workspace_context,workflow_workspace_context,optimize_workspace_context,
-                           results_workspace_context,chat_workspace_context,
-                           inputs_workspace_context,agents_workspace_context,runs_workspace_context,
+                           results_workspace_context,inputs_workspace_context,agents_workspace_context,runs_workspace_context,
                            simulation_workspace_context,report,metrics,plan,log,routes,graph,caps,validation,
                            csv_export,json_export,plots_export,log_export,scenario_export,profile,
                            *profile_controls,demand_input,flight_input,scenario_json,conversion_ready,
@@ -308,14 +307,14 @@ def create_ui():
             outputs=[run_select,delete_selection,delete_all_runs,delete_runs_button,delete_status,
                      run_summary,run_routes,run_report,run_scenario,run_log,run_files,run_plot_select,run_plot_file],
             queue=False).then(load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
-        chat_input.submit(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=False)
-        chat_send.click(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=False)
+        chat_input.submit(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=True)
+        chat_send.click(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=True)
         def faq_handler(question):
             def respond(history,selected_provider):
                 return chat_answer(question,history,selected_provider)
             return respond
         for faq,button in zip(FAQS,faq_buttons):
-            button.click(faq_handler(faq["question"]),inputs=[chatbot,provider],outputs=chatbot,queue=False)
+            button.click(faq_handler(faq["question"]),inputs=[chatbot,provider],outputs=chatbot,queue=True)
         disable_optimize_js="""(...values) => {
             const root = document.getElementById("optimize-routing");
             const button = root?.matches("button") ? root : root?.querySelector("button");

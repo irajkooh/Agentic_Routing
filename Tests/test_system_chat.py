@@ -11,14 +11,16 @@ def test_ten_clickable_questions_still_exist_and_are_searchable():
 
 def test_chat_retrieves_current_sources_for_faq_and_free_text(monkeypatch):
     calls = []
+    answer_calls = []
     passages = [{"source": "Docs/DATA_SCHEMA.pdf", "text": "Scenario fields", "distance": 0.1}]
 
-    def retrieve(question):
+    def retrieve(question, limit=6):
         calls.append(question)
         return passages
 
     def answer(question, context, provider, conversation_history=None):
         assert "Docs/DATA_SCHEMA.pdf" in context
+        answer_calls.append((question, provider, conversation_history))
         return "Answer [Docs/DATA_SCHEMA.pdf]"
 
     monkeypatch.setattr(knowledge_base, "retrieve_knowledge", retrieve)
@@ -27,6 +29,24 @@ def test_chat_retrieves_current_sources_for_faq_and_free_text(monkeypatch):
     history = chat_answer("A question that was not prewritten", history, "ollama")
     assert calls == [FAQS[0]["question"], "A question that was not prewritten"]
     assert history[-1]["content"] == "Answer [Docs/DATA_SCHEMA.pdf]"
+    assert answer_calls[-1][2][-2]["content"] == FAQS[0]["question"]
+
+
+def test_chat_uses_sole_configured_provider_when_picker_is_blank(monkeypatch):
+    from Frontend import settings
+
+    calls = []
+    monkeypatch.setattr(settings, "allowed_providers", lambda: ["none", "ollama"])
+    monkeypatch.setattr(knowledge_base, "retrieve_knowledge", lambda question, limit=6: [{
+        "source": "Docs/ARCHITECTURE.pdf", "text": "Agent workflow", "distance": 0.1,
+    }])
+    monkeypatch.setattr(llm_factory, "answer_system_question",
+                        lambda question, context, provider, conversation_history=None:
+                        calls.append((provider, conversation_history)) or "Grounded answer")
+
+    history = chat_answer("List the agents and their jobs.", [], None)
+    assert calls[0][0] == "ollama"
+    assert history[-1]["content"] == "Grounded answer"
 
 
 def test_empty_input_is_ignored_and_submit_clears_composer():
@@ -65,7 +85,12 @@ def test_supported_files_are_chunked_and_prompt_requires_kb_only_answers():
     assert len(chunks) > 1
     assert max(map(len, chunks)) <= 1000
     prompt = load_prompt("system_chat")
-    assert "only the retrieved passages" in prompt
+    assert "only source of factual claims" in prompt
+    assert "Answer the user's actual question directly" in prompt
+    assert "identify each item's input, output, and responsibility separately" in prompt
+    assert "Network builds the active graph" in prompt
+    assert "Do not list Report/failure helpers as agents" in prompt
+    assert "Every row in a table must include a citation in a Source column" in prompt
     assert "I don’t know based on the project knowledge base." in prompt
 
 
