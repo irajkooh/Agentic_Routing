@@ -100,3 +100,12 @@ the saved metadata also includes the UTC creation time.
 The Results tab also provides the snapshot for download. It includes the actual flight and demand
 rows submitted for the run, so hand-edited input tables are captured along with the profile
 settings. The routing report contains the same scenario provenance.
+
+## Chat knowledge assistant
+
+Chat is separate from scenario and run selection. It retrieves current project passages from `Data/`
+and all readable PDFs in `Docs/` and uses a configured Ollama or OpenAI provider to answer with
+source citations. Recent conversation messages help interpret follow-up questions but are not
+treated as factual evidence. The UI keeps this short-term history for the current session; **Clear
+conversation** resets it. Matching answers may be reused from a five-minute process-local cache
+(maximum 128 entries). Chat history and its cache are not included in scenario presets or run files.

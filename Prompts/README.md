@@ -38,3 +38,12 @@ selection, and scenario edits do not show a prediction decision because no optim
 active. The automatic prediction checkbox still tracks scenario input edits. Saved run summaries and
 logs record whether synthetic model estimates or editable table values were used for demand, cost,
 and risk.
+
+## Chat memory and response cache
+
+`system_chat.txt` is used by the independent Chat tab. The UI supplies recent messages only to help
+resolve follow-up references; retrieved passages from `Data/` and `Docs/` remain the factual source.
+The current process keeps a bounded answer cache for five minutes (up to 128 entries), keyed by the
+question, provider, retrieved knowledge, and relevant follow-up context. Clearing the conversation
+also clears this process-local cache. Neither chat history nor cached answers are saved in run
+folders or scenario presets.

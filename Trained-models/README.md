@@ -44,3 +44,7 @@ selection, and scenario edits do not display a run decision because there is no 
 describe; the automatic checkbox continues to track scenario edits. The Runs tab records whether
 model estimates were used and the scenario conditions that selected them. Changing this runtime mode
 does not train or alter the approved model artifacts described above.
+
+Chat has a separate answer cache for repeated knowledge-base questions. It is process-local, bounded
+to 128 entries, and expires entries after five minutes. This cache is unrelated to the fitted-model
+cache described above; it does not modify model artifacts, predictions, or optimization results.

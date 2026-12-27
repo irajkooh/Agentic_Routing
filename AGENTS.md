@@ -22,3 +22,7 @@ congestion not equal to 0.3, or fuel_index not equal to 1.0; otherwise use table
 Show the decision and reason immediately on Optimize click before invoking the solver. Record the
 effective mode in scenario snapshots, run summaries, and execution logs. Keep demand_factor active
 in both modes.
+
+The Chat tab is independent of selected optimization runs. It may use recent conversation context
+to resolve follow-up questions, but retrieved Data/Docs passages are the only factual evidence.
+Maintain its bounded, short-lived answer cache and keep chat state out of run artifacts.

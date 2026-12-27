@@ -57,10 +57,15 @@ Do not use their predictions for real aviation decisions.
 The default supervisor is deterministic. With a configured Ollama/OpenAI provider, users can
 describe a disruption in ordinary language; the Optimize tab proposes validated settings, removes
 named directed flight legs, and shows warnings for approximations before applying it.
-The Chat tab retrieves current passages from `Data/` and `Docs/` using a local persistent Chroma
-vector store. A configured provider answers from those passages, cites the source files, and says
-when the knowledge base does not contain the answer. The index refreshes when source files change.
-The Chat tab follows Results in the main tab bar.
+The Chat tab retrieves current passages from `Data/` and every PDF in `Docs/` using a local
+persistent Chroma vector store. A configured provider answers from those passages, cites the source
+files, and says when the knowledge base does not contain the answer. The index refreshes when source
+files change. Chat is independent of run selection. It keeps recent conversation context in the
+current UI session to understand follow-up questions; that history is not used as evidence. A
+process-local answer cache reuses matching answers for five minutes, up to 128 entries. **Clear
+conversation** clears the visible conversation and this process's answer cache. If exactly one LLM
+provider is configured, Chat selects it automatically; when more than one is configured, choose one
+in the Optimize tab. The Chat tab follows Results in the main tab bar.
 The LLM does not calculate allocations or validation results.
 The graph assumes flight legs rather than actual flight-instance schedules, with a fixed connection time.
 It is not a booking, dispatch, air traffic control, or aircraft rotation system.
@@ -148,7 +153,9 @@ pings the configured Space every 10 minutes; see the deployment guide for its be
 - Backend: schemas, network, routing, optimizer, predictors, validation.
 - Agents: nine LangGraph agents, shared state, tool interface and optional MCP server.
 - LLMs: optional local / cloud supervisor summaries, scenario-to-JSON conversion, and grounded
-  Chat answers. Chroma stores the searchable Data/Docs index under ignored `.cache/`.
+  Chat answers. Chroma stores the searchable Data/Docs index under ignored `.cache/`; Chat keeps
+  recent follow-up context in the current UI session and uses a five-minute, 128-entry process-local
+  answer cache.
 - Prompts: the optional supervisor system prompt and default UI request. See [Prompts/README.md](Prompts/README.md).
 - Data: reproducible synthetic CSV tables and configuration examples.
 - Scenarios: editable JSON presets in the project root. Edit them before launch or create a preset
