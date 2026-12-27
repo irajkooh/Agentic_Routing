@@ -226,6 +226,22 @@ def test_scenario_conversion_failure_is_shown_inline_and_keeps_optimize_disabled
     assert result[3]["interactive"] is False
 
 
+def test_scenario_conversion_uses_only_configured_provider_when_picker_is_blank(monkeypatch):
+    from Frontend import callbacks, settings
+    _,flights,_=load_inputs()
+    selected=[]
+    monkeypatch.setattr(settings,"allowed_providers",lambda:["none","ollama"])
+    monkeypatch.setattr(callbacks,"scenario_json_from_text",
+        lambda request,base,provider,*args,**kwargs: selected.append(provider) or base)
+    result=callbacks.convert_request_to_scenario_json(
+        "Weekend demand",50,30,20,0,1,12,1,None,100,1,False,False,
+        False,.3,.3,1,15,None,flights,
+    )
+    assert selected==["ollama"]
+    assert result[1] is True
+    assert "Conversion complete" in result[2]
+
+
 def test_stop_scenario_conversion_returns_recoverable_disabled_state():
     from Frontend.callbacks import stop_scenario_conversion
 

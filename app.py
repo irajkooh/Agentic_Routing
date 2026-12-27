@@ -1,5 +1,9 @@
 """Local Gradio entry point for the Agentic_Routing pilot."""
 import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).with_name(".env"))
 
 from Frontend.gradio_ui import create_ui
 from Helpers.run_history import OPTIMIZED_RUNS_ROOT

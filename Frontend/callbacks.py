@@ -100,8 +100,13 @@ def convert_request_to_scenario_json(request,cost,time,risk,spare,max_stops,max_
                                      weather,congestion,fuel,time_limit,provider,flights):
     try:
         from Frontend.settings import allowed_providers
+        configured=[item for item in allowed_providers() if item != "none"]
+        if not provider and len(configured)==1:
+            provider=configured[0]
         if provider not in allowed_providers() or provider == "none":
-            raise ValueError("Scenario text conversion needs an LLM. Select Ollama or OpenAI in the provider menu beside the Convert button.")
+            if not configured:
+                raise ValueError("Scenario text conversion needs an LLM. Configure Ollama or OpenAI on this server, then try again.")
+            raise ValueError("Scenario text conversion needs an LLM. Select a configured provider in the provider menu beside the Convert button.")
         base=Scenario(request=request,weights=(cost,time,risk),spare_capacity=spare/100,
             max_stops=int(max_stops),max_hours=max_hours,connection_hours=connection,
             closed_airport=closed or "None",capacity_factor=cap_factor/100,demand_factor=demand_factor,
