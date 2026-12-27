@@ -73,13 +73,18 @@ def test_gradio_controls():
     assert prediction_feedback["props"].get("value") in (None, "")
     assert "date/time and UTC offset" in save_help["props"]["value"]
     assert any(d.get("inputs")==[toggle["id"]] and d.get("outputs")==[panel["id"]] for d in cfg["dependencies"])
+    run_picker=next(c for c in components if c["props"].get("label")=="Saved optimization run")
     preset_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[profile["id"]])
     assert (profile["id"],"select") in preset_event.get("targets",[])
-    assert len(preset_event.get("outputs",[]))==30
+    assert len(preset_event.get("outputs",[]))==32
     assert provider["id"] not in preset_event.get("outputs",[])
     assert run["id"] in preset_event.get("outputs",[])
-    assert next(c for c in components if c["props"].get("label")=="Saved optimization run")["id"] not in preset_event.get("outputs",[])
-    assert not any(d.get("trigger_after")==preset_event["id"] for d in cfg["dependencies"])
+    assert run_picker["id"] in preset_event.get("outputs",[])
+    network=next(c for c in components if c["props"].get("label")=="Routing network")
+    assert network["id"] in preset_event.get("outputs",[])
+    preset_workspace=next(d for d in cfg["dependencies"] if d.get("trigger_after")==preset_event["id"])
+    assert preset_workspace.get("api_name")=="load_run_workspace"
+    assert len(preset_workspace["outputs"])==62
     assert any(scenario_json["id"] in d.get("outputs",[]) for d in cfg["dependencies"])
     conversion_status=next(c for c in components if c["props"].get("value")=="Conversion status appears here.")
     convert_button=next(c for c in components if c["props"].get("value")=="Convert text to scenario JSON")
@@ -103,7 +108,7 @@ def test_gradio_controls():
     assert len([c for c in components if c["props"].get("elem_id","").startswith("system-faq-")])==10
     assert any(c["props"].get("label")=="Scenario field guide" for c in components)
     assert chat["props"]["type"]=="messages"
-    assert provider["props"]["value"] in [choice[1] for choice in provider["props"]["choices"]]
+    assert provider["props"].get("value") is None
     save_event=next(d for d in cfg["dependencies"] if d.get("api_name")=="save_dashboard_scenario")
     assert (save_scenario["id"],"click") in save_event.get("targets",[])
     assert len(save_event.get("outputs",[]))==11
@@ -141,6 +146,13 @@ def test_gradio_controls():
     assert delete_picker["id"] in optimize_step.get("outputs",[])
     workspace_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[run_picker["id"],profile["id"]])
     assert workspace_event.get("api_name")=="load_run_workspace" and len(workspace_event["outputs"])==62
+    assert profile["props"].get("value") is None
+    assert run_picker["props"].get("value") is None
+    plot_picker=next(c for c in components if c["props"].get("label")=="Select plot")
+    assert plot_picker["props"].get("value") is None
+    provider_picker=next(c for c in components if c["props"].get("label","").startswith("LLM provider"))
+    assert provider_picker["props"].get("value") is None
+    assert next(c for c in components if c["props"].get("label")=="Airport closure")["props"].get("value") is None
     workflow_context=next(c for c in components if str(c["props"].get("value","")).startswith("### Scenario workspace"))
     chat_context=next(c for c in components if c["type"]=="markdown" and "Chat answers use the project knowledge base" in str(c["props"].get("value","")))
     for component_id in (workflow_context["id"],chat_context["id"],workspace_context["id"],settings_context["id"],report_view["id"],
@@ -149,6 +161,7 @@ def test_gradio_controls():
     plot_picker=next(c for c in components if c["props"].get("label")=="Select plot")
     plot_event=next(d for d in cfg["dependencies"] if (plot_picker["id"],"input") in d.get("targets",[]))
     assert "window.open" in plot_event.get("js","")
+    assert "font-weight: 700" in styles
     assert "/gradio_api/file=" in plot_event.get("js","")
 
 
@@ -270,10 +283,13 @@ def test_selecting_scenario_preset_clears_previous_conversion_draft(monkeypatch)
         "input_data":{"demand":[{"origin":"ORD","destination":"ATL","passengers":8}],
                       "flights":[{"origin":"ORD","destination":"ATL","capacity":10,"cost":100,"hours":2,"risk":.2}]},
     })
+    monkeypatch.setattr(callbacks,"latest_run_for_scenario",lambda name:None)
+    monkeypatch.setattr(callbacks,"list_saved_runs",lambda:[])
     values=callbacks.load_scenario_preset("weather preset")
-    assert len(values)==30
-    assert values[-2]==""
-    assert "fresh JSON draft" in values[-1]
+    assert len(values)==32
+    assert values[28]==""
+    assert "fresh JSON draft" in values[29]
+    assert values[30] is None and values[31]["value"] is None
 
 def test_dashboard_preset_validation_is_inline_and_provider_optional(monkeypatch):
     from Frontend import callbacks
@@ -350,6 +366,7 @@ def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkey
     assert json.loads(values[56])["scenario"]["request"]=="Run specific scenario"
     assert "\n  \"validation\": {" in values[55]
     assert "\n  \"input_data\": {" in values[56]
+    assert values[59]["value"] is None and values[60] is None
     assert values[61].startswith("### Active run settings")
     assert "Prediction decision: ON" in values[52]
 
@@ -358,7 +375,10 @@ def test_empty_workspace_has_no_prediction_decision():
     from Frontend import callbacks
     values=callbacks.load_run_workspace(None)
     assert len(values)==62
+    assert values[14] is None
     assert values[51]=="" and values[52]==""
+    assert values[55]=="" and values[56]==""
+    assert values[59]["value"] is None and values[60] is None
 
 def test_callback_and_exports(tmp_path,monkeypatch):
     from Frontend import callbacks

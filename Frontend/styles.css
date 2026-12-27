@@ -48,6 +48,13 @@
 }
 #app-title {padding: 12px 0 4px;}
 #app-title h1 {letter-spacing: -0.045em; font-size: 2.2rem;}
+#scenario-profile input,
+#llm-provider input,
+#saved-run-selector input,
+#saved-plot-selector input,
+#main-tabs button[role="tab"][aria-selected="true"] {
+  font-weight: 700 !important;
+}
 #workflow-toggle input[type="checkbox"] {
   appearance: none !important; -webkit-appearance: none !important; width: 44px !important;
   height: 25px !important; min-width: 44px !important; border-radius: 99px !important;

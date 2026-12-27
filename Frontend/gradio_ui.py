@@ -20,7 +20,7 @@ from Frontend.callbacks import (
 )
 from Frontend.visualizations import network_plot
 from Frontend.workflow_view import create_workflow_view
-from Frontend.settings import allowed_providers, default_provider
+from Frontend.settings import allowed_providers
 from Backend.model_store import model_inventory
 from Helpers.scenario_profiles import (
     default_scenario_profile_name,
@@ -62,17 +62,17 @@ def create_ui():
             reset=gr.Button("Reset input tables",scale=1)
         run_readiness=gr.Markdown("🔒 **Not ready:** convert the planning note, review the JSON, then apply it.")
         prediction_feedback=gr.Markdown(elem_id="prediction-feedback")
-        workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
+        workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected.")
         report=gr.Markdown("Set objectives and run the optimizer. All flight records are synthetic.")
         conversion_ready=gr.State(False)
         with gr.Tabs(elem_id="main-tabs"):
             with gr.Tab("Workflow"):
-                workflow_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
+                workflow_workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected.")
                 create_workflow_view()
             with gr.Tab("Optimize"):
-                optimize_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
+                optimize_workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected.")
                 metrics=gr.Markdown("### 8 airports · 800 baseline passengers · 12 flight connections")
-                profile=gr.Dropdown(profile_names,value=default_profile_name,label="Synthetic scenario preset (edit JSON in Scenarios/ before launching)",elem_id="scenario-profile")
+                profile=gr.Dropdown(profile_names,value=None,label="Synthetic scenario preset (edit JSON in Scenarios/ before launching)",elem_id="scenario-profile")
                 with gr.Row():
                     new_scenario_name=gr.Textbox(label="New scenario name",value="scenario_1",
                                                  placeholder="Winter disruption scenario",scale=3)
@@ -84,7 +84,7 @@ def create_ui():
                     "Enter a readable name, such as `Winter storm in Atlanta`. The filename starts with that name, then the run-style date/time and UTC offset plus a short suffix."
                 )
                 request=gr.Textbox(label="Routing request / planning note",value=baseline.request,lines=2,max_lines=5)
-                provider=gr.Dropdown(allowed_providers(),value=default_provider(),
+                provider=gr.Dropdown(allowed_providers(),value=None,
                     label="LLM provider for scenario conversion and Chat",elem_id="llm-provider")
                 with gr.Row():
                     convert_scenario=gr.Button("Convert text to scenario JSON")
@@ -110,7 +110,7 @@ def create_ui():
                     """)
                 graph=gr.Plot(value=network_plot(airports,flights.to_dict("records")),label="Routing network")
             with gr.Tab("Results"):
-                results_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
+                results_workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected.")
                 routes=gr.Dataframe(headers=ROUTE_COLUMNS,interactive=False)
                 caps=gr.Plot(label="Flight capacity utilization")
                 validation=gr.Code(language="json",lines=22,show_line_numbers=True,interactive=False,
@@ -122,7 +122,7 @@ def create_ui():
                     log_export=gr.File(label="Execution log (TXT)",interactive=False)
                     scenario_export=gr.File(label="Scenario used (JSON)",interactive=False)
             with gr.Tab("Chat"):
-                chat_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected. Chat answers use the project knowledge base.")
+                chat_workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected. Chat answers use the project knowledge base.")
                 gr.Markdown("Ask about the Agentic_Routing pilot. Answers use the current files in `Data/` and `Docs/`, cite their sources, and say when the knowledge base does not contain the answer. Select a configured provider in Settings.")
                 chatbot=gr.Chatbot(type="messages",height=420,
                     value=[{"role":"assistant","content":"Hi! Ask me about the agents, scenarios, optimization, predictions, or saved results."}],
@@ -140,7 +140,7 @@ def create_ui():
                         for index,faq in enumerate(FAQS[5:],start=6):
                             faq_buttons.append(gr.Button(faq["question"],elem_id=f"system-faq-{index}"))
             with gr.Tab("Inputs"):
-                inputs_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
+                inputs_workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected.")
                 gr.Markdown("### Passenger demand")
                 demand_input=gr.Dataframe(value=demand,datatype=["str","str","number"],interactive=True,
                        row_count=(len(demand),"dynamic"),col_count=(3,"fixed"),type="pandas")
@@ -157,15 +157,16 @@ def create_ui():
                     max_hours=gr.Slider(1,24,value=baseline.max_hours,step=.5,label="Maximum journey hours")
                     connection=gr.Slider(0,4,value=baseline.connection_hours,step=.25,label="Connection allowance (h)")
             with gr.Tab("Agents"):
-                agents_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
+                agents_workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected.")
                 gr.Markdown("### Supervisor · Network · Demand · Risk · Cost · Routing · Optimization · Validation · Disruption")
                 plan=gr.Textbox(label="Supervisor interpretation",interactive=False,lines=3)
                 log=gr.Textbox(label="Execution log",interactive=False,lines=12)
             with gr.Tab("Runs"):
-                runs_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
+                runs_workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected.")
                 gr.Markdown("Browse timestamped optimization folders and inspect the reports, inputs, logs, and plots saved directly under `Optimized_Runs/`.")
                 with gr.Row():
-                    run_select=gr.Dropdown(choices=run_choices,value=selected_run,label="Saved optimization run",scale=4)
+                    run_select=gr.Dropdown(choices=run_choices,value=None,label="Saved optimization run",scale=4,
+                                           elem_id="saved-run-selector")
                     refresh_runs=gr.Button("Refresh runs",scale=1)
                 with gr.Row():
                     delete_selection=gr.Dropdown(choices=run_choices,value=[],multiselect=True,
@@ -183,12 +184,12 @@ def create_ui():
                         run_routes=gr.Dataframe(value=initial_run[1],headers=ROUTE_COLUMNS,interactive=False,label="Route allocations")
                     with gr.Tab("Routing report"):
                         gr.Markdown("**Full run report** · Solver plan, route allocations, validation checks, and run metadata.")
-                        run_report=gr.Code(value=json.dumps(json.loads(initial_run[2]),ensure_ascii=False,indent=2),
+                        run_report=gr.Code(value=initial_run[2] if selected_run else "",
                                            language="json",lines=28,show_line_numbers=True,interactive=False,
                                            label="Routing report",elem_id="run-report-view")
                     with gr.Tab("Scenario and inputs"):
                         gr.Markdown("**Exact inputs used for this run** · Scenario settings, flight rows, and passenger demand rows.")
-                        run_scenario=gr.Code(value=json.dumps(json.loads(initial_run[3]),ensure_ascii=False,indent=2),
+                        run_scenario=gr.Code(value=initial_run[3] if selected_run else "",
                                              language="json",lines=28,show_line_numbers=True,interactive=False,
                                              label="Scenario and input snapshot",elem_id="run-scenario-view")
                     with gr.Tab("Execution log"):
@@ -198,12 +199,13 @@ def create_ui():
                     with gr.Tab("Plots"):
                         gr.Markdown("Select an HTML or SVG plot to open it in a new browser tab.")
                         with gr.Row():
-                            run_plot_select=gr.Dropdown(choices=initial_run[6]["choices"],value=initial_run[6]["value"],label="Select plot",scale=4)
+                            run_plot_select=gr.Dropdown(choices=initial_run[6]["choices"],value=None,label="Select plot",scale=4,
+                                                        elem_id="saved-plot-selector")
                             run_plot_file=gr.File(value=initial_run[7],label="Open or download selected plot",interactive=False,scale=2)
             with gr.Tab("Simulation"):
-                simulation_workspace_context=gr.Markdown("### Scenario workspace\nBaseline preset is active. No saved run is selected.")
+                simulation_workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected.")
                 gr.Markdown("### Disruption scenario\nThese controls update the network before the next optimization.")
-                closed=gr.Dropdown(["None"]+airports.airport.tolist(),value=baseline.closed_airport,label="Airport closure")
+                closed=gr.Dropdown(["None"]+airports.airport.tolist(),value=None,label="Airport closure")
                 cap_factor=gr.Slider(0,100,value=baseline.capacity_factor*100,step=5,label="Remaining capacity (%)")
                 demand_factor=gr.Slider(0,3,value=baseline.demand_factor,step=.05,label="Demand multiplier")
                 partial=gr.Checkbox(value=baseline.allow_partial,label="If full service is infeasible, explicitly authorize partial-service recovery")
@@ -251,7 +253,8 @@ def create_ui():
         profile.select(load_scenario_preset,inputs=profile,
                        outputs=[*profile_controls,demand_input,flight_input,scenario_apply_status,run,save_scenario,
                                 conversion_ready,run_readiness,prediction_mode_status,prediction_feedback,apply_scenario,
-                                scenario_json,conversion_status],queue=False,cancels=[conversion_event])
+                                scenario_json,conversion_status,graph,run_select],queue=False,cancels=[conversion_event]).then(
+            load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
         save_scenario.click(save_dashboard_scenario,
             inputs=[new_scenario_name,request,cost,time,risk,spare,max_stops,max_hours,connection,
                     closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,

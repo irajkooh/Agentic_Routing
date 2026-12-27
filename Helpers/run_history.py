@@ -135,8 +135,8 @@ def load_run_details(run_id):
         json.dumps(scenario, ensure_ascii=False, indent=2),
         log,
         files,
-        gr.update(choices=plots, value=preferred),
-        plot_path,
+        gr.update(choices=plots, value=None),
+        None,
     )
 
 

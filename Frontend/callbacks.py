@@ -104,7 +104,7 @@ def convert_request_to_scenario_json(request,cost,time,risk,spare,max_stops,max_
             raise ValueError("Scenario text conversion needs an LLM. Select Ollama or OpenAI in the provider menu beside the Convert button.")
         base=Scenario(request=request,weights=(cost,time,risk),spare_capacity=spare/100,
             max_stops=int(max_stops),max_hours=max_hours,connection_hours=connection,
-            closed_airport=closed,capacity_factor=cap_factor/100,demand_factor=demand_factor,
+            closed_airport=closed or "None",capacity_factor=cap_factor/100,demand_factor=demand_factor,
             allow_partial=partial,use_predictions=predictions,weekend=weekend,weather=weather,
             congestion=congestion,fuel_index=fuel,time_limit=time_limit,llm_provider=provider)
         base = _with_automatic_prediction_mode(base)
@@ -234,12 +234,13 @@ def apply_scenario_json(json_text,demand_data=None,flight_data=None,conversion_r
 
 
 def load_scenario_preset(name):
-    """Load a preset's scenario controls and its editable raw input tables."""
+    """Load a preset and select its latest matching saved run, when available."""
     try:
         profile=load_scenario_profile(name)
         input_data=profile["input_data"]
         demand=pd.DataFrame(input_data["demand"],columns=["origin","destination","passengers"])
         flights=pd.DataFrame(input_data["flights"],columns=["origin","destination","capacity","cost","hours","risk"])
+        matching_run=latest_run_for_scenario(name)
         # Provider selection is an app/server setting. Presets may contain the
         # field for completeness, but loading a preset must not reset a working
         # provider selection back to "none".
@@ -253,6 +254,8 @@ def load_scenario_preset(name):
             gr.update(interactive=False),
             "",
             "Preset selected. Convert its planning note to create a fresh JSON draft.",
+            None,
+            gr.update(choices=list_saved_runs(),value=matching_run),
         )
     except (ValueError,ValidationError,TypeError,KeyError) as exc:
         raise gr.Error(str(exc)[:600]) from exc
@@ -271,7 +274,7 @@ def save_dashboard_scenario(name,request,cost,time,risk,spare,max_stops,max_hour
         provider_for_preset = provider if provider in allowed_providers() else "none"
         scenario=Scenario(request=request,weights=(cost,time,risk),spare_capacity=spare/100,
             max_stops=int(max_stops),max_hours=max_hours,connection_hours=connection,
-            closed_airport=closed,capacity_factor=cap_factor/100,demand_factor=demand_factor,
+            closed_airport=closed or "None",capacity_factor=cap_factor/100,demand_factor=demand_factor,
             allow_partial=partial,use_predictions=predictions,weekend=weekend,weather=weather,
             congestion=congestion,fuel_index=fuel,time_limit=time_limit,llm_provider=provider_for_preset)
         scenario = _with_automatic_prediction_mode(scenario)
@@ -301,7 +304,7 @@ def load_run_workspace(run_id,selected_profile=None):
     if not run_id:
         if selected_profile:
             context=(f"### Active scenario preset: `{selected_profile}`\n"
-                     "No unchanged saved run is linked to this preset. Results and agent panels are clear until you optimize it.")
+                     "No matching saved run exists. Run-specific results, agent details, and the optimized network are clear. Apply this scenario and optimize to create its run.")
             settings_context=(f"### Active scenario preset\n`{selected_profile}` · no saved run is active. "
                               "Model release information below is the deployed inventory.")
         else:
@@ -311,7 +314,7 @@ def load_run_workspace(run_id,selected_profile=None):
         return (
             context,context,context,context,context,context,context,context,context,
             "### No saved run selected", "Select a saved run to view its results.", "", "",
-        pd.DataFrame(columns=ROUTE_COLUMNS),gr.update(),gr.update(),{},
+        pd.DataFrame(columns=ROUTE_COLUMNS),None,None,"",
         None,None,None,None,None,
         gr.update(),*([gr.update() for _ in range(18)]),
         gr.update(),gr.update(),"",False,
@@ -320,7 +323,7 @@ def load_run_workspace(run_id,selected_profile=None):
         "No saved run snapshot is applied.",
         gr.update(interactive=False),gr.update(interactive=True),gr.update(interactive=False),
         "", "",
-            "No saved run selected.",pd.DataFrame(columns=ROUTE_COLUMNS),{},{},"",[],
+            "No saved run selected.",pd.DataFrame(columns=ROUTE_COLUMNS),"","","",[],
             gr.update(choices=[],value=None),None,
             settings_context,
         )
@@ -380,7 +383,7 @@ def load_run_workspace(run_id,selected_profile=None):
         details[0],details[1],
         json.dumps(report_data,ensure_ascii=False,indent=2),
         json.dumps(snapshot,ensure_ascii=False,indent=2),
-        details[4],details[5],details[6],details[7],
+        details[4],details[5],gr.update(choices=details[6]["choices"],value=None),None,
         settings_context,
     )
 
@@ -390,9 +393,10 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
     try:
         if conversion_ready is not True:
             raise ValueError("Convert the planning note to JSON, review it, and apply it before optimizing.")
+        provider = provider or "none"
         scenario=Scenario(request=request,weights=(cost,time,risk),spare_capacity=spare/100,
             max_stops=int(max_stops),max_hours=max_hours,connection_hours=connection,
-            closed_airport=closed,capacity_factor=cap_factor/100,demand_factor=demand_factor,
+            closed_airport=closed or "None",capacity_factor=cap_factor/100,demand_factor=demand_factor,
             allow_partial=partial,use_predictions=predictions,weekend=weekend,weather=weather,
             congestion=congestion,fuel_index=fuel,time_limit=time_limit,llm_provider=provider)
         scenario = _with_automatic_prediction_mode(scenario)

@@ -36,10 +36,10 @@ def test_run_history_lists_and_loads_timestamped_artifacts(tmp_path,monkeypatch)
     assert routes.empty and json.loads(report)["solution"]["status"]=="OPTIMAL"
     assert json.loads(scenario)["run_id"]==run_id and log=="Optimization complete\n"
     assert report.startswith('{\n  "created_at_utc"') and scenario.startswith('{\n  "run_id"')
-    assert len(files)==7 and plots["value"]=="01_network.html"
+    assert len(files)==7 and plots["value"] is None
     assert plots["choices"]==["01_network.html","01_network.svg"]
-    assert plot.endswith("01_network.html")
-    assert run_history.load_run_plot(run_id,"01_network.html")==plot
+    assert plot is None
+    assert run_history.load_run_plot(run_id,"01_network.html").endswith("01_network.html")
     assert run_history.load_run_plot(run_id,"01_network.svg").endswith("01_network.svg")
     with pytest.raises(ValueError,match="HTML or SVG"):
         run_history.load_run_plot(run_id,"plots.zip")
