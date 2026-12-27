@@ -1,4 +1,4 @@
-from Frontend.system_chat import FAQS, chat_answer, find_faq, submit_chat_question
+from Frontend.system_chat import FAQS, chat_answer, clear_answer_cache, clear_chat_history, find_faq, submit_chat_question
 from Helpers import knowledge_base
 from LLMs import llm_factory
 from Prompts import load_prompt
@@ -26,8 +26,8 @@ def test_chat_retrieves_current_sources_for_faq_and_free_text(monkeypatch):
     monkeypatch.setattr(knowledge_base, "retrieve_knowledge", retrieve)
     monkeypatch.setattr(llm_factory, "answer_system_question", answer)
     history = chat_answer(FAQS[0]["question"], [], "ollama")
-    history = chat_answer("A question that was not prewritten", history, "ollama")
-    assert calls == [FAQS[0]["question"], "A question that was not prewritten"]
+    history = chat_answer("Why does that happen?", history, "ollama")
+    assert calls == [FAQS[0]["question"], "Prior questions: " + FAQS[0]["question"] + "\nCurrent question: Why does that happen?"]
     assert history[-1]["content"] == "Answer [Docs/DATA_SCHEMA.pdf]"
     assert answer_calls[-1][2][-2]["content"] == FAQS[0]["question"]
 
@@ -48,6 +48,25 @@ def test_chat_uses_sole_configured_provider_when_picker_is_blank(monkeypatch):
     assert calls[0][0] == "ollama"
     assert history[-1]["content"] == "Grounded answer"
 
+
+
+def test_chat_caches_repeated_answers_and_clear_resets_memory_and_cache(monkeypatch):
+    calls = []
+    passages = [{"source": "Docs/ARCHITECTURE.pdf", "text": "Project architecture", "distance": 0.1}]
+    monkeypatch.setattr(knowledge_base, "retrieve_knowledge", lambda question, limit=6: passages)
+    monkeypatch.setattr(llm_factory, "answer_system_question",
+                        lambda question, context, provider, conversation_history=None:
+                        calls.append(question) or "Cached answer")
+    clear_answer_cache()
+    first = chat_answer("What does the project do?", [], "ollama")
+    second = chat_answer("What does the project do?", [], "ollama")
+    assert first[-1]["content"] == second[-1]["content"] == "Cached answer"
+    assert calls == ["What does the project do?"]
+    cleared = clear_chat_history()
+    assert len(cleared) == 1 and "Conversation cleared" in cleared[0]["content"]
+    third = chat_answer("What does the project do?", [], "ollama")
+    assert third[-1]["content"] == "Cached answer"
+    assert calls == ["What does the project do?", "What does the project do?"]
 
 def test_empty_input_is_ignored_and_submit_clears_composer():
     history = [{"role": "assistant", "content": "Welcome"}]

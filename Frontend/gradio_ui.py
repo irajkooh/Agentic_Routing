@@ -28,7 +28,7 @@ from Helpers.scenario_profiles import (
     load_scenario_profile,
     scenario_control_values,
 )
-from Frontend.system_chat import FAQS, chat_answer, submit_chat_question
+from Frontend.system_chat import FAQS, chat_answer, clear_chat_history, submit_chat_question
 from Helpers.run_history import (
     OPTIMIZED_RUNS_ROOT,
     delete_button_state,
@@ -123,13 +123,14 @@ def create_ui():
                     scenario_export=gr.File(label="Scenario used (JSON)",interactive=False)
             with gr.Tab("Chat"):
                 chat_workspace_context=gr.Markdown("### Project knowledge chat\nIndependent of the selected optimization run. Chat searches the full set of PDFs in `Docs/` and project data files, then cites retrieved sources.")
-                gr.Markdown("Ask about the Agentic_Routing pilot. Answers use the current files in `Data/` and `Docs/`, cite their sources, and say when the knowledge base does not contain the answer. If one LLM provider is configured, Chat uses it automatically. If multiple providers are available, select one in the Optimize tab.")
+                gr.Markdown("Ask about the Agentic_Routing pilot. Answers use the current files in `Data/` and every PDF in `Docs/`, cite their sources, and say when the knowledge base does not contain the answer. Chat remembers recent messages for follow-up questions; use **Clear conversation** to reset that memory. Repeated questions can return from a short-lived answer cache. If one LLM provider is configured, Chat uses it automatically. If multiple providers are available, select one in the Optimize tab.")
                 chatbot=gr.Chatbot(type="messages",height=420,
                     value=[{"role":"assistant","content":"Hi! Ask me about the agents, scenarios, optimization, predictions, or saved results."}],
                     elem_id="system-help-chat",allow_tags=False)
                 with gr.Row():
                     chat_input=gr.Textbox(label="Ask a system question",placeholder="Type a question about this pilot…",scale=5)
                     chat_send=gr.Button("Ask",variant="primary",scale=1)
+                    clear_chat=gr.Button("Clear conversation",scale=2)
                 gr.Markdown("### Common questions")
                 faq_buttons=[]
                 with gr.Row():
@@ -309,6 +310,7 @@ def create_ui():
             queue=False).then(load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
         chat_input.submit(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=True)
         chat_send.click(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=True)
+        clear_chat.click(clear_chat_history,outputs=chatbot,queue=False)
         def faq_handler(question):
             def respond(history,selected_provider):
                 return chat_answer(question,history,selected_provider)

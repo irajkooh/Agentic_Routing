@@ -159,6 +159,11 @@ def test_gradio_controls():
     chat_send=next(c for c in components if c["props"].get("value")=="Ask")
     chat_send_event=next(d for d in cfg["dependencies"] if (chat_send["id"],"click") in d.get("targets",[]))
     assert chat_send_event.get("queue") is True
+    clear_chat=next(c for c in components if c["props"].get("value")=="Clear conversation")
+    clear_event=next(d for d in cfg["dependencies"] if (clear_chat["id"],"click") in d.get("targets",[]))
+    assert chat["id"] in clear_event.get("outputs",[])
+    chat_help=next(c for c in components if c["type"]=="markdown" and "Chat remembers recent messages" in str(c["props"].get("value","")))
+    assert "short-lived answer cache" in chat_help["props"]["value"]
     for component_id in (workflow_context["id"],workspace_context["id"],settings_context["id"],report_view["id"],
                          scenario_view["id"],log_view["id"]):
         assert component_id in workspace_event["outputs"]
