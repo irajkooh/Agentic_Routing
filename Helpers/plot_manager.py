@@ -154,21 +154,42 @@ def _delayed_legs_figure(state):
     return fig
 
 
-def _model_figure():
+def _model_figure(state):
     repository = Path(__file__).resolve().parents[1]
+    scenario = state.get("scenario")
+    predictions_on = bool(getattr(scenario, "use_predictions", False))
+    if not predictions_on:
+        fig = go.Figure()
+        fig.add_annotation(text="Prediction was OFF. Model preparation was skipped for this run.",
+                           x=0.5, y=0.5, xref="paper", yref="paper", showarrow=False,
+                           font={"size": 15, "color": "#536273"}, align="center")
+        fig.update_layout(title="Model preparation status", xaxis={"visible": False},
+                          yaxis={"visible": False})
+        return fig
     metrics = []
     for model in ("Demand", "Cost", "Risk"):
         path = repository / "Trained-models" / model / "metrics.json"
         if path.exists():
             data = json.loads(path.read_text())
-            metrics.append((model, data))
-    labels = [model for model, _ in metrics]
-    values = [
-        data.get("held_out_mae", data.get("held_out_accuracy", data.get("held_out_r2", 0)))
-        for _, data in metrics
-    ]
-    fig = go.Figure(go.Bar(x=labels, y=values, name="Held-out metric"))
-    fig.update_layout(title="Approved model performance")
+            metric = "roc_auc" if model == "Risk" else "mae"
+            if metric in data:
+                metrics.append((f"{model} {metric.upper()}", metric, float(data[metric])))
+    fig = go.Figure()
+    if metrics:
+        labels = [label for label, _, _ in metrics]
+        values = [value for _, _, value in metrics]
+        hover = [f"{metric.upper()}: {value:.3f}" for _, metric, value in metrics]
+        fig.add_trace(go.Bar(x=labels, y=values, text=hover, hovertemplate="%{text}<extra></extra>",
+                             marker_color=["#168a85", "#4e79a7", "#e39c37"], name="Held-out metric"))
+        fig.update_layout(title="Held-out model metrics (MAE lower; ROC-AUC higher)",
+                          yaxis_title="Metric value")
+    else:
+        fig.add_annotation(text="No model metrics are available for this prediction-enabled run.",
+                           x=0.5, y=0.5, xref="paper", yref="paper",
+                           showarrow=False, font={"size": 15, "color": "#536273"},
+                           align="center")
+        fig.update_layout(title="Model preparation status", xaxis={"visible": False},
+                          yaxis={"visible": False})
     return fig
 
 
@@ -182,7 +203,7 @@ def _figures(state):
         _time_figure(state),
         _risk_figure(state),
         _delayed_legs_figure(state),
-        _model_figure(),
+        _model_figure(state),
     ]
 
 

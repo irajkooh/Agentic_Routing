@@ -52,8 +52,13 @@
 #llm-provider input,
 #saved-run-selector input,
 #saved-plot-selector input,
-#main-tabs button[role="tab"][aria-selected="true"] {
+#main-tabs button[role="tab"] {
+  color: #0f766e !important;
   font-weight: 700 !important;
+}
+#main-tabs button[role="tab"] * {
+  color: inherit !important;
+  font-weight: inherit !important;
 }
 #workflow-toggle input[type="checkbox"] {
   appearance: none !important; -webkit-appearance: none !important; width: 44px !important;

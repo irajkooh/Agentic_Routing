@@ -8,6 +8,10 @@ from Frontend.callbacks import (
     begin_optimization,
     automatic_prediction_mode,
     automatic_prediction_toggle,
+    balance_cost_weight,
+    balance_risk_weight,
+    balance_time_weight,
+    prepare_prediction_models,
     convert_request_to_scenario_json,
     invalidate_scenario_conversion,
     load_scenario_preset,
@@ -62,6 +66,8 @@ def create_ui():
             reset=gr.Button("Reset input tables",scale=1)
         run_readiness=gr.Markdown("🔒 **Not ready:** convert the planning note, review the JSON, then apply it.")
         prediction_feedback=gr.Markdown(elem_id="prediction-feedback")
+        model_preparation_feedback=gr.HTML(value="",elem_id="model-preparation-feedback")
+        model_preparation_state=gr.State({})
         workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected.")
         report=gr.Markdown("Set objectives and run the optimizer. All flight records are synthetic.")
         conversion_ready=gr.State(False)
@@ -149,9 +155,9 @@ def create_ui():
                 flight_input=gr.Dataframe(value=flights,datatype=["str","str","number","number","number","number"],
                     interactive=True,row_count=(len(flights),"dynamic"),col_count=(6,"fixed"),type="pandas")
                 with gr.Row():
-                    cost=gr.Slider(0,100,value=baseline.weights[0],label="Cost weight")
-                    time=gr.Slider(0,100,value=baseline.weights[1],label="Time weight")
-                    risk=gr.Slider(0,100,value=baseline.weights[2],label="Delay risk weight")
+                    cost=gr.Slider(0,100,value=baseline.weights[0],step=1,label="Cost weight (%)")
+                    time=gr.Slider(0,100,value=baseline.weights[1],step=1,label="Journey time weight (%)")
+                    risk=gr.Slider(0,100,value=baseline.weights[2],step=1,label="Delay risk weight (%)")
                 with gr.Row():
                     spare=gr.Slider(0,50,value=baseline.spare_capacity*100,step=1,label="Reserve seats (%)")
                     max_stops=gr.Slider(0,3,value=baseline.max_stops,step=1,label="Maximum stops")
@@ -159,7 +165,7 @@ def create_ui():
                     connection=gr.Slider(0,4,value=baseline.connection_hours,step=.25,label="Connection allowance (h)")
             with gr.Tab("Agents"):
                 agents_workspace_context=gr.Markdown("### Scenario workspace\nBaseline inputs are loaded. No preset or saved run is selected.")
-                gr.Markdown("### Supervisor · Network · Demand · Risk · Cost · Routing · Optimization · Validation · Disruption")
+                gr.Markdown("### Supervisor · Trainer · Network · Demand · Risk · Cost · Routing · Optimization · Validation · Disruption")
                 plan=gr.Textbox(label="Supervisor interpretation",interactive=False,lines=3)
                 log=gr.Textbox(label="Execution log",interactive=False,lines=12)
             with gr.Tab("Runs"):
@@ -221,18 +227,20 @@ def create_ui():
                     time_limit=gr.Slider(1,60,value=baseline.time_limit,step=1,label="Solver time limit (s)")
             with gr.Tab("Settings"):
                 gr.Markdown("### Deployed model performance")
-                settings_context=gr.Markdown("No saved run is selected. Model artifacts are ready for the next optimization.")
-                gr.Dataframe(
+                settings_context=gr.Markdown("No saved run is selected. Model preparation runs only when prediction is ON.")
+                model_table=gr.Dataframe(
                     headers=["Model","Algorithm","Release","Train rows","Test rows","Held-out metrics","Artifact status"],
                     value=model_inventory(), interactive=False, label="Synthetic model release"
                 )
-                gr.Markdown("Artifacts are trained offline and loaded for inference. Restart the app after deploying an approved model release.")
+                refresh_models=gr.Button("Refresh model status")
+                gr.Markdown("When prediction is ON, the Trainer verifies and loads approved model releases. Model training runs offline with `python -m Helpers.train_models`; a routing request never trains or promotes a model. If a required artifact is missing or invalid, the prediction run stops with an error. When prediction is OFF, it skips model checks and does not create `Trained-models/`.")
 
                 gr.Markdown("**Orchestration:** LangGraph · **Routing:** NetworkX · **Solver:** OR-Tools CP-SAT\n\n"
                     "Default mode requires no API key. Optional cloud providers are enabled by server environment variables. "
                     "Synthetic models are demonstrations only. Fixed flight-leg graph and fixed connection allowance; not an operational schedule.")
         inputs=[request,demand_input,flight_input,cost,time,risk,spare,max_stops,max_hours,connection,
-                closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit,provider,profile,conversion_ready]
+                closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit,provider,profile,conversion_ready,
+                model_preparation_state]
         outputs=[report,metrics,plan,log,routes,graph,caps,validation,csv_export,json_export,plots_export,log_export,scenario_export,
                  run_select,delete_selection]
         profile_controls=[request,cost,time,risk,spare,max_stops,max_hours,connection,closed,cap_factor,
@@ -271,6 +279,8 @@ def create_ui():
             prediction_input.change(automatic_prediction_toggle,
                 inputs=[weekend,weather,congestion,fuel],
                 outputs=[predictions],queue=False)
+        for weight_control, balance_fn in ((cost,balance_cost_weight),(time,balance_time_weight),(risk,balance_risk_weight)):
+            weight_control.input(balance_fn,inputs=[cost,time,risk],outputs=[cost,time,risk],queue=False)
         request.input(invalidate_scenario_conversion,
             outputs=[run,save_scenario,scenario_apply_status,run_readiness,apply_scenario,conversion_ready,
                      scenario_json,conversion_status],queue=False,cancels=[conversion_event])
@@ -328,9 +338,14 @@ def create_ui():
         }"""
         run.click(begin_optimization,
             inputs=[weekend,weather,congestion,fuel],
-            outputs=[predictions,prediction_mode_status,prediction_feedback,run],
+            outputs=[predictions,prediction_mode_status,prediction_feedback,run,model_preparation_feedback,
+                     model_preparation_state],
             queue=False,js=disable_optimize_js
+        ).then(prepare_prediction_models,inputs=[predictions],
+               outputs=[model_preparation_feedback,model_preparation_state],queue=True
         ).then(run_routing,inputs=inputs,outputs=outputs,concurrency_limit=2,api_name=False).then(
-            load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
+            load_run_workspace,inputs=[run_select,profile],outputs=workspace_outputs,queue=False
+        ).then(model_inventory,outputs=model_table,queue=False)
+        refresh_models.click(model_inventory,outputs=model_table,queue=False)
         reset.click(lambda:(demand.copy(),flights.copy()),outputs=[demand_input,flight_input],queue=False)
     return demo

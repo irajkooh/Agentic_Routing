@@ -1,5 +1,5 @@
 from Frontend.gradio_ui import create_ui
-from Frontend.callbacks import run_routing, require_scenario_apply, partial_service_guidance, automatic_prediction_mode, automatic_prediction_toggle, begin_optimization
+from Frontend.callbacks import run_routing, require_scenario_apply, partial_service_guidance, automatic_prediction_mode, automatic_prediction_toggle, begin_optimization, prepare_prediction_models, balance_objective_weights
 from Frontend.workflow_view import diagram_markup
 from Helpers.data_loader import load_inputs
 from Helpers.mermaid_utils import mermaid_source
@@ -129,6 +129,7 @@ def test_gradio_controls():
     delete_picker=next(c for c in components if c["props"].get("label")=="Runs to delete (select multiple)")
     prediction_step=next(d for d in cfg["dependencies"] if (run["id"],"click") in d.get("targets",[]))
     optimize_step=next(d for d in cfg["dependencies"] if d.get("trigger_after")==prediction_step["id"])
+    run_step=next(d for d in cfg["dependencies"] if d.get("trigger_after")==optimize_step["id"])
     assert prediction_feedback["id"] in prediction_step.get("outputs",[])
     scenario_input_ids={c["id"] for c in components if c["props"].get("label") in {
         "Weekend demand forecast", "Weather severity", "Congestion", "Fuel price index"}}
@@ -141,9 +142,13 @@ def test_gradio_controls():
     assert all(event.get("outputs")==[prediction_toggle_id] for event in change_events)
     assert run["id"] in prediction_step.get("outputs",[])
     assert "button.disabled = true" in prediction_step.get("js","")
-    assert optimize_step.get("api_name") is False
-    assert run_picker["id"] in optimize_step.get("outputs",[])
-    assert delete_picker["id"] in optimize_step.get("outputs",[])
+    assert optimize_step.get("api_name")=="prepare_prediction_models"
+    model_progress=next(c for c in components if c["props"].get("elem_id")=="model-preparation-feedback")
+    assert model_progress["id"] in prediction_step.get("outputs",[])
+    assert model_progress["id"] in optimize_step.get("outputs",[])
+    assert run_step.get("api_name") is False
+    assert run_picker["id"] in run_step.get("outputs",[])
+    assert delete_picker["id"] in run_step.get("outputs",[])
     workspace_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[run_picker["id"],profile["id"]])
     assert workspace_event.get("api_name")=="load_run_workspace" and len(workspace_event["outputs"])==61
     assert profile["props"].get("value") is None
@@ -171,6 +176,8 @@ def test_gradio_controls():
     plot_event=next(d for d in cfg["dependencies"] if (plot_picker["id"],"input") in d.get("targets",[]))
     assert "window.open" in plot_event.get("js","")
     assert "font-weight: 700" in styles
+    assert '#main-tabs button[role="tab"]' in styles
+    assert "color: #0f766e !important" in styles
     assert "/gradio_api/file=" in plot_event.get("js","")
 
 
@@ -184,11 +191,56 @@ def test_pending_plain_language_scenario_disables_optimize_but_keeps_save_availa
 
 
 def test_optimize_click_immediately_locks_button_until_scenario_is_applied():
-    prediction_toggle,prediction_status,prediction_notice,run_update=begin_optimization(False,.3,.3,1.0)
+    prediction_toggle,prediction_status,prediction_notice,run_update,model_feedback,model_status=begin_optimization(False,.3,.3,1.0)
     assert prediction_toggle["value"] is False
     assert "Prediction mode: OFF" in prediction_status
     assert "Prediction decision: OFF" in prediction_notice
     assert run_update["interactive"] is False
+    assert model_status == {}
+    assert model_feedback == ""
+
+
+def test_objective_weight_inputs_stay_balanced_to_one_hundred_percent():
+    cost,time,risk=balance_objective_weights("cost",60,30,10)
+    assert (cost,time,risk)==(60,30,10)
+    assert cost+time+risk==100
+    cost,time,risk=balance_objective_weights("time",50,50,0)
+    assert (cost,time,risk)==(50,50,0)
+    assert cost+time+risk==100
+    cost,time,risk=balance_objective_weights("cost",40,0,0)
+    assert (cost,time,risk)==(40,30,30)
+    assert cost+time+risk==100
+
+
+def test_model_preparation_status_streams_model_specific_actions(monkeypatch):
+    import Frontend.callbacks as callbacks
+    monkeypatch.setattr(callbacks,"load_artifact",lambda name:object())
+    monkeypatch.setattr(callbacks,"model_details",lambda name:({}, {"release_id":f"release-{name}"}, {}))
+    drift={"available":True,"columns_match":True,"previous_rows":100,"current_rows":100,
+           "row_count_change_fraction":0.0,"changed_row_fraction":0.08,
+           "stats":{"base":{"mean_shift_old_std":0.25,"std_change_fraction":0.1}}}
+    stable={**drift,"changed_row_fraction":0.0,
+            "stats":{"base":{"mean_shift_old_std":0.0,"std_change_fraction":0.0}}}
+    monkeypatch.setattr(callbacks,"preview_model_action",lambda name:
+                        ("train","more than 5% of training rows changed",drift) if name=="Demand"
+                        else ("load","training data unchanged or within drift thresholds",stable))
+    monkeypatch.setattr(callbacks,"ensure_demand_model",lambda:{"action":"trained","reason":"more than 5% of training rows changed","release_id":"release-Demand"})
+    monkeypatch.setattr(callbacks,"ensure_cost_model",lambda:{"action":"loaded","reason":"training data unchanged or within drift thresholds","release_id":"release-Cost"})
+    monkeypatch.setattr(callbacks,"ensure_risk_model",lambda:{"action":"loaded","reason":"training data unchanged or within drift thresholds","release_id":"release-Risk"})
+    updates=list(prepare_prediction_models(True))
+    assert len(updates)==9
+    assert "Demand drift values" in updates[0][0]
+    assert "8.0% row contents changed" in updates[0][0]
+    assert "base: mean shift 0.250 prior SD" in updates[0][0]
+    assert "Demand: retraining started" in updates[1][0]
+    assert "Demand model trained and verified" in updates[2][0]
+    assert "Risk model loaded and verified" in updates[-1][0]
+    assert updates[-1][1]["Demand"]["action"]=="trained"
+    assert updates[-1][1]["Cost"]["action"]=="loaded"
+
+
+def test_model_preparation_status_clears_when_predictions_are_off():
+    assert list(prepare_prediction_models(False)) == [("",{})]
 
 
 @pytest.mark.parametrize("weekend,weather,congestion,fuel,expected", [

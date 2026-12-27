@@ -6,6 +6,7 @@ config:
 graph TD;
 	__start__([<p>__start__</p>]):::first
 	supervisor(supervisor)
+	trainer(trainer)
 	network(network)
 	demand(demand)
 	risk(risk)
@@ -25,10 +26,11 @@ graph TD;
 	optimization --> validation;
 	risk --> routing;
 	routing --> optimization;
-	supervisor --> cost;
-	supervisor --> demand;
-	supervisor --> network;
-	supervisor --> risk;
+	supervisor --> trainer;
+	trainer --> cost;
+	trainer --> demand;
+	trainer --> network;
+	trainer --> risk;
 	validation -.-> disruption;
 	validation -.-> failure;
 	validation -.-> report;

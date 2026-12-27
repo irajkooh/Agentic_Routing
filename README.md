@@ -13,7 +13,7 @@ pinned: false
 # Agentic_Routing
 
 A modular, synthetic multi-source / multi-destination passenger routing demonstration.
-LangGraph coordinates nine agent nodes; NetworkX enumerates candidate paths, OR-Tools CP-SAT
+LangGraph coordinates ten agent nodes, including a deterministic Trainer; NetworkX enumerates candidate paths, OR-Tools CP-SAT
 allocates integer passengers while satisfying shared flight capacities, and an independent validator
 checks the solution. Gradio includes a show/hide switch for the rendered Mermaid workflow.
 
@@ -45,14 +45,22 @@ python -m Helpers.data_generator
 ### Gradio workflow
 The main tabs are **Workflow**, **Optimize**, **Results**, **Chat**, **Inputs**, **Agents**, **Runs**,
 **Simulation**, and **Settings**. **Workflow** opens first and shows the agent workflow by default.
+All tab labels use the same bold teal style. The Inputs tab keeps Cost, Journey Time, and Delay
+Risk objective weights balanced to exactly 100%; changing one redistributes the remaining share
+between the other two. The optimizer uses the equivalent normalized fractions summing to 1.
 Its included SVG is rendered with Mermaid from
 the compiled LangGraph and checked against its current source. The accordion exposes the Mermaid
 source. It needs no internet at runtime.
 
 ### Data and AI
 All flight connections, costs, flight times, probabilities and historic rows are invented.
-Real airport codes identify geographic examples only. Three fitted synthetic ML models are shipped in Trained-models/ and loaded for inference;
-they are never trained in a routing request. Held-out metrics and release metadata are included.
+Real airport codes identify geographic examples only. Demand, Cost, and Risk use separate fitted
+approved synthetic ML models stored under `Trained-models/`. When prediction is ON, Optimize checks
+each saved training-data profile before solving. Models are reused when data is within drift
+thresholds; missing, invalid, or significantly drifted models are trained and verified before
+prediction. `python -m Helpers.train_models` remains available for an explicit offline three-model
+release. When prediction is OFF, Trainer skips all model checks and does not create
+`Trained-models/`. The models use synthetic data only and are not suitable for real aviation.
 Do not use their predictions for real aviation decisions.
 The default supervisor is deterministic. With a configured Ollama/OpenAI provider, users can
 describe a disruption in ordinary language; the Optimize tab proposes validated settings, removes
@@ -100,10 +108,17 @@ Ollama scenario conversion allows 180 seconds by default for a local model respo
 `OLLAMA_TIMEOUT_SECONDS` in `.env` if the selected local model needs more time.
 
 ### Model release and plots
-The Settings tab displays the shipped model versions and held-out metrics. See
-[Trained-models/README.md](Trained-models/README.md) for offline training and promotion.
-To train a separate candidate: `python -m Helpers.train_models --output-dir Trained-models/candidates/candidate`.
-Serving always loads the approved artifacts; stop the app before any replacement and restart it.
+The Settings tab displays each model version and held-out metrics after a prediction-enabled run.
+After **Optimize routing** is clicked, a colored status directly below the prediction decision
+shows each model's measured row and feature drift values first, then reports whether it is being
+reused or retrained and why. Newly trained artifacts are
+evaluated, integrity-checked, and loaded before prediction starts. Per-model actions, reasons, and
+release IDs are included in the run log. `python -m Helpers.train_models` remains available for an
+explicit offline three-model release.
+The model-performance plot shows held-out MAE for Demand and Cost and ROC-AUC for Risk. For an OFF
+run, it explains that model preparation was skipped instead of showing an empty plot.
+Each new routing report and scenario snapshot includes a `model_preparation` object recording the
+model action, reason, and release for each agent, or `skipped` when prediction was OFF.
 
 The app starts without creating run or plot files. Only clicking **Optimize routing** creates a
 timestamped `Optimized_Runs/<run-id>/` folder, after the scenario JSON has been reviewed and applied.
@@ -140,7 +155,8 @@ The recommended real-airline production changes are not implemented.
 
 ### Deployment
 See [Docs/DEPLOYMENT.pdf](Docs/DEPLOYMENT.pdf) for GitHub and Hugging Face Spaces.
-Tracked source and approved model artifacts are deployed: never upload .venv, .env or generated plots.
+Tracked source is deployed; local approved model release artifacts are runtime state and are ignored by Git.
+Never upload `.venv`, `.env`, or generated plots.
 GitHub Actions is configured to test pushes to `main`, then upload tracked source to the Hugging Face
 Space using the `HF_TOKEN` Actions secret and `HF_USERNAME`/`DEPLOY_HF` repository variables. A
 successful upload also requests a Space restart; Hugging Face may leave the runtime paused if the
@@ -151,7 +167,7 @@ pings the configured Space every 10 minutes; see the deployment guide for its be
 
 - Frontend: Gradio, visualization, callback, workflow display.
 - Backend: schemas, network, routing, optimizer, predictors, validation.
-- Agents: nine LangGraph agents, shared state, tool interface and optional MCP server.
+- Agents: ten LangGraph agents, shared state, tool interface and optional MCP server.
 - LLMs: optional local / cloud supervisor summaries, scenario-to-JSON conversion, and grounded
   Chat answers. Chroma stores the searchable Data/Docs index under ignored `.cache/`; Chat keeps
   recent follow-up context in the current UI session and uses a five-minute, 128-entry process-local
@@ -166,7 +182,7 @@ pings the configured Space every 10 minutes; see the deployment guide for its be
 - Run plots: nine HTML reports and SVG previews in `Optimized_Runs/<run-id>/plots/`, beside the other
   artifacts for that optimization.
 - Route allocation CSV files use UTF-8 with a BOM so spreadsheet apps recognize Unicode arrows.
-- Trained-models: pre-trained joblib models with checksums, metadata and held-out evaluation.
+- Trained models: prediction-enabled optimizations check drift and load or retrain each model as needed. `Trained-models/` can be absent when predictions are off; use `python -m Helpers.train_models` for an explicit offline three-model release.
 - Helpers: setup and deployment, export and data tools, and plot generation.
 - Docs, Tests: technical documentation and executable acceptance tests.
 

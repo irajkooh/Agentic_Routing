@@ -29,8 +29,8 @@
       "range": "Text, up to 3000 characters."
     },
     "weights": {
-      "meaning": "Relative priorities: cost, journey time, delay risk.",
-      "range": "Three values from 0 to 100; at least one must be positive."
+      "meaning": "Relative importance of cost, journey time and delay risk. The Inputs tab balances these three percentages so they total 100; the optimizer normalizes them to fractions summing to 1.",
+      "range": "Each value is 0 to 100 and at least one must be positive. The Inputs tab redistributes the remaining share when one slider changes. JSON values are normalized by the optimizer."
     },
     "spare_capacity": {
       "meaning": "Share of seats held in reserve.",
@@ -65,8 +65,8 @@
       "range": "true or false."
     },
     "use_predictions": {
-      "meaning": "Current mode indicator: true means the demand, cost and risk agents used synthetic model predictions; false means they used the editable table values. The app derives this from weekend, weather, congestion and fuel settings when the preset is loaded or applied.",
-      "range": "true when weekend is selected, weather or congestion differs from 0.3, or fuel_index differs from 1.0; otherwise false. Demand factor applies in either mode."
+      "meaning": "When true, Demand, Cost and Risk agents use synthetic model estimates. The Trainer checks, trains when needed, and loads models only when prediction is ON; the Optimize tab shows a colored per-model training/loading status. When false, agents use editable table estimates and Trainer skips model checks without creating Trained-models/. The app derives this value from weekend, weather, congestion and fuel settings when the preset is applied.",
+      "range": "true when weekend is selected, weather or congestion differs from 0.3, or fuel_index differs from 1.0; otherwise false. With false, no trained-model folder is created by that run. Demand factor applies in either mode."
     },
     "weekend": {
       "meaning": "Weekend feature for predicted demand.",

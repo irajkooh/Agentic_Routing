@@ -47,3 +47,15 @@ The current process keeps a bounded answer cache for five minutes (up to 128 ent
 question, provider, retrieved knowledge, and relevant follow-up context. Clearing the conversation
 also clears this process-local cache. Neither chat history nor cached answers are saved in run
 folders or scenario presets.
+
+## Model preparation agent
+
+The deterministic `Trainer` node runs before Network, Demand, Risk, and Cost only when the applied
+scenario enables prediction. With prediction OFF, it records that model checks were skipped and does
+not create `Trained-models/`. With prediction ON, it verifies and loads each approved model artifact.
+Fitting and promotion are offline tasks through `python -m Helpers.train_models`; a routing request
+never trains or promotes a model. Missing or invalid artifacts stop the prediction run with a clear
+error. Prompt files are not used to fit or validate estimators. The Optimize tab streams a colored
+status below the prediction explanation while each approved artifact loads and verifies. Run reports
+and scenario snapshots record each model action, reason, and release ID, or record skipped checks
+when prediction was OFF.

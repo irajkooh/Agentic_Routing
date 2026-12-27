@@ -1,6 +1,7 @@
 from pathlib import Path
 import re
 import csv
+import json
 
 from Backend.schemas import Scenario
 from Helpers.export_utils import export_solution
@@ -16,6 +17,7 @@ def test_export_solution_creates_missing_runs_folder(tmp_path):
         "final_report": "Test report",
         "scenario": Scenario(),
         "scenario_profile": {"name": "test", "matches_preset": False},
+        "model_status": {"Demand": {"action": "skipped", "reason": "prediction mode is OFF"}},
         "raw_flights": [],
         "raw_demand": [],
     }
@@ -30,6 +32,10 @@ def test_export_solution_creates_missing_runs_folder(tmp_path):
     assert Path(exports["csv"]).is_file()
     assert Path(exports["json"]).is_file()
     assert Path(exports["log"]).is_file()
+    report=json.loads(Path(exports["json"]).read_text())
+    snapshot=json.loads(Path(exports["scenario"]).read_text())
+    assert report["model_preparation"]["Demand"]["action"]=="skipped"
+    assert snapshot["model_preparation"]["Demand"]["reason"]=="prediction mode is OFF"
 
 
 def test_run_id_uses_requested_readable_local_time_format():

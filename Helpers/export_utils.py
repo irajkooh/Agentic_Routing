@@ -27,6 +27,7 @@ def export_solution(state, output_dir):
     scenario_data = scenario.model_dump(mode="json") if hasattr(scenario,"model_dump") else dict(scenario)
     report["scenario"]=scenario_data
     report["scenario_profile"]=safe_state.get("scenario_profile",{"name":"custom","matches_preset":False})
+    report["model_preparation"]=safe_state.get("model_status",{})
     json_path=directory/"routing_report.json"
     csv_path=directory/"route_allocations.csv"
     log_path=directory/"execution.log"
@@ -51,6 +52,7 @@ def export_solution(state, output_dir):
     json_path.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding="utf-8")
     scenario_snapshot={"run_id":run_id,"created_at_utc":created_at.isoformat(),
                        "scenario_profile":report["scenario_profile"],"scenario":scenario_data,
+                       "model_preparation":report["model_preparation"],
                        "input_data":{"flights":safe_state.get("raw_flights",[]),
                                      "demand":safe_state.get("raw_demand",[])}}
     scenario_path.write_text(json.dumps(scenario_snapshot,indent=2,ensure_ascii=False),encoding="utf-8")

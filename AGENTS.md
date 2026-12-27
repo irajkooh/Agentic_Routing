@@ -10,8 +10,13 @@ regenerate both Mermaid source and SVG (Docs/DEPLOYMENT.pdf). Do not commit .env
 All repository-authored LLM prompts and default example requests belong in Prompts/; use
 `from Prompts import load_prompt`. Do not hard-code prompt text inside agents or provider code.
 
-Use approved pre-trained model artifacts at inference; never train during a routing request.
-Offline training goes through Helpers.train_models. Preserve release metadata and evaluation.
+The deterministic Trainer agent runs only when the applied scenario enables prediction. Before
+solving, compare each Demand, Cost, and Risk training-data profile with its saved release metadata.
+Reuse verified artifacts when the data is within drift thresholds; train, evaluate, verify, and
+record a new release when artifacts are missing/invalid or drift is significant. Prediction-off
+runs skip all model checks and do not create Trained-models/. `python -m Helpers.train_models`
+remains the explicit offline command for a complete three-model release. Never use an LLM for
+model fitting, allocation, or validation. Preserve release metadata and evaluation.
 Save nine run-specific plots via Helpers.plot_manager under Optimized_Runs/<run-id>/plots/.
 Do not commit generated Optimized_Runs/.
 Name each run with the machine's local timestamp and numeric UTC offset
@@ -26,3 +31,7 @@ in both modes.
 The Chat tab is independent of selected optimization runs. It may use recent conversation context
 to resolve follow-up questions, but retrieved Data/Docs passages are the only factual evidence.
 Maintain its bounded, short-lived answer cache and keep chat state out of run artifacts.
+
+The three objective-weight controls in Inputs display integer percentages totaling 100 at all times.
+When one weight changes, redistribute the remaining share proportionally across the other two;
+backend `Scenario` weights are normalized to fractions for the objective function.

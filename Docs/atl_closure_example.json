@@ -218,73 +218,73 @@
     "expected_delayed_legs": 144.5,
     "capacity": [
       {
-        "flight": "ORD \u2192 ATL",
+        "flight": "ORD → ATL",
         "used": 0,
         "available": 0,
         "original": 180
       },
       {
-        "flight": "ORD \u2192 DFW",
+        "flight": "ORD → DFW",
         "used": 180,
         "available": 180,
         "original": 180
       },
       {
-        "flight": "JFK \u2192 ATL",
+        "flight": "JFK → ATL",
         "used": 0,
         "available": 0,
         "original": 220
       },
       {
-        "flight": "JFK \u2192 DFW",
+        "flight": "JFK → DFW",
         "used": 200,
         "available": 200,
         "original": 200
       },
       {
-        "flight": "BOS \u2192 ATL",
+        "flight": "BOS → ATL",
         "used": 0,
         "available": 0,
         "original": 180
       },
       {
-        "flight": "BOS \u2192 DFW",
+        "flight": "BOS → DFW",
         "used": 150,
         "available": 150,
         "original": 150
       },
       {
-        "flight": "ATL \u2192 LAX",
+        "flight": "ATL → LAX",
         "used": 0,
         "available": 0,
         "original": 220
       },
       {
-        "flight": "ATL \u2192 SFO",
+        "flight": "ATL → SFO",
         "used": 0,
         "available": 0,
         "original": 200
       },
       {
-        "flight": "ATL \u2192 SEA",
+        "flight": "ATL → SEA",
         "used": 0,
         "available": 0,
         "original": 180
       },
       {
-        "flight": "DFW \u2192 LAX",
+        "flight": "DFW → LAX",
         "used": 220,
         "available": 220,
         "original": 220
       },
       {
-        "flight": "DFW \u2192 SFO",
+        "flight": "DFW → SFO",
         "used": 200,
         "available": 200,
         "original": 200
       },
       {
-        "flight": "DFW \u2192 SEA",
+        "flight": "DFW → SEA",
         "used": 110,
         "available": 180,
         "original": 180
@@ -333,5 +333,10 @@
     "Validation: PASS, 0 findings.",
     "Report: validated results returned."
   ],
-  "final_report": "### Validated optimal routing solution\n**530 / 800 passengers served** \u00b7 270 unserved \u00b7 **$153,300.00** cost \u00b7 7.89 h average journey.\n\nThe solver proved optimality for the rounded weighted objective. Partial-service recovery was explicitly enabled."
+  "final_report": "### Validated optimal routing solution\n**530 / 800 passengers served** · 270 unserved · **$153,300.00** cost · 7.89 h average journey.\n\nThe solver proved optimality for the rounded weighted objective. Partial-service recovery was explicitly enabled.",
+  "model_preparation": {
+    "prediction_mode": "not recorded in this example",
+    "status": "not recorded",
+    "message": "This static example predates per-run Trainer status. New prediction-ON runs show each approved model loading and verifying in the Optimize tab and execution log; prediction-OFF runs skip model checks."
+  }
 }

@@ -57,11 +57,17 @@ def test_validation_rejects_overload(baseline):
     assert not v["valid"]
     assert any("Capacity violation" in x for x in v["errors"])
 
-def test_predictions():
+def test_predictions(tmp_path, monkeypatch):
+    from Backend import model_store
+    from Helpers.train_models import train_release
+    train_release(tmp_path)
+    monkeypatch.setattr(model_store, "MODEL_ROOT", tmp_path)
+    model_store.load_models.cache_clear()
     s=solve_routing({"use_predictions":True,"weekend":True,"allow_partial":True})
     assert s["validation"]["demand"]>800
     assert s["validation"]["valid"]
     assert all(0<=r<=1 for r in s["risks"].values())
+    model_store.load_models.cache_clear()
 
 def test_parallel_join():
     s=solve_routing()

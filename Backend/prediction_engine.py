@@ -1,4 +1,4 @@
-"""Prediction agents load pre-trained synthetic models; no fitting at runtime."""
+"""Prediction agents use models prepared by the workflow's deterministic Trainer."""
 import pandas as pd
 from Backend.model_store import load_models
 

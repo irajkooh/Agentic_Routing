@@ -109,13 +109,20 @@ def save_scenario_profile(name, scenario, flights, demand):
 
 def scenario_to_control_values(scenario):
     """Return UI controls from a validated Scenario model."""
+    total_weight = sum(scenario.weights)
+    normalized_weights = [weight / total_weight * 100 for weight in scenario.weights]
+    weight_floor = [int(value) for value in normalized_weights]
+    remainder = 100 - sum(weight_floor)
+    order = sorted(range(3), key=lambda index: normalized_weights[index] - weight_floor[index], reverse=True)
+    for index in order[:remainder]:
+        weight_floor[index] += 1
     predictions = should_use_predictions(
         weekend=scenario.weekend, weather=scenario.weather,
         congestion=scenario.congestion, fuel_index=scenario.fuel_index,
     )
     return (
         scenario.request,
-        *scenario.weights,
+        *weight_floor,
         scenario.spare_capacity * 100,
         scenario.max_stops,
         scenario.max_hours,

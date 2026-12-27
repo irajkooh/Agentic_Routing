@@ -1,6 +1,7 @@
 """Offline fitting and evaluation. Run explicitly; never called by serving code."""
 import argparse
 from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 import json
 import os
@@ -42,6 +43,18 @@ def evaluate(name, estimator, test_x, test_y):
         "threshold": 0.5,
     }
 
+def training_data_profile(frame, spec):
+    """Compact, order-independent record of training rows and feature/target ranges."""
+    columns = ["day", *spec["features"], spec["target"]]
+    sample = frame[columns].copy()
+    row_hashes = sorted(sha256(row.encode("utf-8")).hexdigest() for row in
+                        pd.util.hash_pandas_object(sample, index=False).astype(str))
+    stats = {}
+    for column in [*spec["features"], spec["target"]]:
+        values = pd.to_numeric(sample[column], errors="raise")
+        stats[column] = {"mean": float(values.mean()), "std": float(values.std(ddof=0))}
+    return {"columns": columns, "rows": len(sample), "row_hashes": row_hashes, "stats": stats}
+
 def train_release(output_dir=MODEL_ROOT, *, replace=False, data_dir=DATA):
     """Chronological 80/20 day split; deploy the evaluated estimator, not a refit."""
     output_dir = Path(output_dir)
@@ -62,6 +75,7 @@ def train_release(output_dir=MODEL_ROOT, *, replace=False, data_dir=DATA):
         for name, spec in MODEL_SPECS.items():
             dataset = data_dir / spec["dataset"]
             df = pd.read_csv(dataset).sort_values("day", kind="stable")
+            data_profile = training_data_profile(df, spec)
             days = sorted(df.day.unique())
             split = int(len(days) * 0.8)
             if split < 1 or split >= len(days):
@@ -80,7 +94,7 @@ def train_release(output_dir=MODEL_ROOT, *, replace=False, data_dir=DATA):
             joblib.dump(model, artifact, compress=3)
             json_write(folder / "metrics.json", metrics)
             metadata = {
-                "schema_version": 1,
+                "schema_version": 2,
                 "release_id": release_id,
                 "model": name,
                 "estimator": type(model).__name__,
@@ -89,6 +103,7 @@ def train_release(output_dir=MODEL_ROOT, *, replace=False, data_dir=DATA):
                 "target": target,
                 "dataset": spec["dataset"],
                 "dataset_sha256": checksum(dataset),
+                "training_data_profile": data_profile,
                 "synthetic_data": True,
                 "trained_at_utc": now.isoformat(),
                 "split": "chronological 80/20 by unique synthetic day",

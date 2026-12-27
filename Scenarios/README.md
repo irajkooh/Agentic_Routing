@@ -44,7 +44,7 @@ the Optimize tab controls.
 | Field | Meaning | Example or allowed values |
 |---|---|---|
 | `request` | A note describing the planning goal. It is summarized for the workflow; solver priorities come from `weights`. | Text, such as `Prioritize low cost but keep trips under 10 hours.` |
-| `weights` | Relative importance of cost, journey time, and delay risk, in that order. Values are normalized automatically; they do not need to add to 100. | `[50, 30, 20]` means cost is the strongest of these priorities; each value is 0-100 and at least one must be positive. |
+| `weights` | Relative importance of cost, journey time, and delay risk, in that order. The Inputs tab balances the three sliders so they always total 100%; the optimizer converts them to fractions summing to 1. | `[50, 30, 20]` means 50% cost, 30% journey time, and 20% delay risk. JSON inputs are normalized by the optimizer. |
 | `spare_capacity` | Fraction of seats held back as reserve. | `0.10` holds back 10%; range 0-0.50. |
 | `capacity_factor` | Fraction of original seats that remain available before reserve is held back. | `0.80` leaves 80% available; range 0-1. Combined usable capacity is original seats × this factor × (1 - reserve). |
 | `demand_factor` | Multiplier applied to passenger demand. | `1.20` increases demand by 20%; `0.90` reduces it by 10%; range 0-3. |
@@ -100,6 +100,18 @@ the saved metadata also includes the UTC creation time.
 The Results tab also provides the snapshot for download. It includes the actual flight and demand
 rows submitted for the run, so hand-edited input tables are captured along with the profile
 settings. The routing report contains the same scenario provenance.
+
+When the applied scenario enables prediction, Optimize compares each model's saved training-data
+profile with the current synthetic training data. It reuses verified models within drift thresholds
+and retrains missing, invalid, or significantly drifted models before solving. The Optimize tab
+shows measured row and feature drift values before each model's load/retrain decision. Trainer
+decisions and release IDs are included in the run log and
+Settings. When prediction is off, model checks are skipped and `Trained-models/` is not created.
+`python -m Helpers.train_models` remains available for an explicit offline three-model release.
+The run's model-performance plot shows held-out Demand/Cost MAE and Risk ROC-AUC, or explains that
+preparation was skipped when prediction was OFF.
+The saved `routing_report.json` and `scenario.json` also record the per-model preparation action
+and reason, along with each loaded model release when prediction is ON.
 
 ## Chat knowledge assistant
 

@@ -1,64 +1,123 @@
+import json
 import shutil
+
 import pytest
 from sklearn.linear_model import LinearRegression, LogisticRegression
 
 from Backend import model_store
 from Backend.prediction_engine import predict_demand, predict_risk, predict_cost
 from Backend.schemas import Scenario
+from Agents import trainer_agent as trainer_module
+from Helpers.config import DATA
 from Helpers.data_loader import load_inputs
+from Helpers.model_trainers import ensure_cost_model, ensure_demand_model, ensure_risk_model
 from Helpers.train_models import train_release
 
-def test_model_release_has_consistent_metadata_and_metrics():
-    releases=set()
+
+def ensure_all(data_dir, model_root):
+    return [ensure_demand_model(data_dir=data_dir, model_root=model_root),
+            ensure_cost_model(data_dir=data_dir, model_root=model_root),
+            ensure_risk_model(data_dir=data_dir, model_root=model_root)]
+
+
+def test_trainer_skips_all_model_work_when_prediction_is_off(monkeypatch):
+    def fail_if_called(**kwargs):
+        raise AssertionError("OFF mode must not inspect or create model artifacts")
+    monkeypatch.setattr(trainer_module, "load_models", fail_if_called)
+
+    result = trainer_module.trainer_agent({"scenario": Scenario(use_predictions=False)})
+    assert result["model_status"]["Demand"]["action"] == "skipped"
+    assert "OFF" in result["execution_log"][0]
+
+
+def test_runtime_trainers_create_verify_and_reuse_independent_models(tmp_path):
+    dataset_dir = tmp_path / "data"
+    dataset_dir.mkdir()
+    for source in DATA.glob("*.csv"):
+        shutil.copy2(source, dataset_dir / source.name)
+    root = tmp_path / "models"
+
+    first = ensure_all(dataset_dir, root)
+    assert [item["action"] for item in first] == ["trained"] * 3
     for name in model_store.MODEL_SPECS:
-        p,meta,metrics=model_store.model_details(name)
-        releases.add(meta["release_id"])
-        assert p.stat().st_size>0
-        assert meta["synthetic_data"]
-        assert meta["train_day_end"]<meta["test_day_start"]
-        assert meta["train_rows"]>meta["test_rows"]>0
-        if name=="Risk":
-            assert 0 <= metrics["roc_auc"] <= 1
-        else:
-            assert metrics["mae"]>=0
-    assert len(releases)==1
+        artifact, meta, metrics = model_store.model_details(name, root)
+        assert artifact.is_file() and meta["training_data_profile"]["rows"] > 0
+        assert meta["synthetic_data"] and metrics
+        assert model_store.load_artifact(name, root) is not None
 
-def test_predictions_load_without_training(monkeypatch):
-    def fail(*args,**kwargs):
-        raise AssertionError("fit must not be called at inference")
-    monkeypatch.setattr(LinearRegression,"fit",fail)
-    monkeypatch.setattr(LogisticRegression,"fit",fail)
+    second = ensure_all(dataset_dir, root)
+    assert [item["action"] for item in second] == ["loaded"] * 3
+    assert all("within drift thresholds" in item["reason"] for item in second)
+
+
+def test_minor_training_data_change_reuses_but_significant_change_retrains(tmp_path):
+    dataset_dir = tmp_path / "data"
+    dataset_dir.mkdir()
+    for source in DATA.glob("*.csv"):
+        shutil.copy2(source, dataset_dir / source.name)
+    root = tmp_path / "models"
+    original = ensure_demand_model(data_dir=dataset_dir, model_root=root)
+    path = dataset_dir / "historical_bookings.csv"
+    rows = path.read_text(encoding="utf-8").splitlines()
+    first = rows[1].split(",")
+    first[-1] = str(int(first[-1]) + 1)
+    rows[1] = ",".join(first)
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    minor = ensure_demand_model(data_dir=dataset_dir, model_root=root)
+    assert minor["action"] == "loaded"
+    assert minor["release_id"] == original["release_id"]
+
+    rows = path.read_text(encoding="utf-8").splitlines()
+    for index in range(1, len(rows)):
+        fields = rows[index].split(",")
+        fields[-1] = str(int(fields[-1]) + 25)
+        rows[index] = ",".join(fields)
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    changed = ensure_demand_model(data_dir=dataset_dir, model_root=root)
+    assert changed["action"] == "trained"
+    assert changed["release_id"] != original["release_id"]
+
+
+def test_prediction_agents_load_prepared_models_without_fitting(tmp_path, monkeypatch):
+    model_root = tmp_path / "models"
+    ensure_all(DATA, model_root)
+    monkeypatch.setattr(model_store, "MODEL_ROOT", model_root)
     model_store.load_models.cache_clear()
-    _,flight,demand=load_inputs()
-    s=Scenario(use_predictions=True,weekend=True)
-    ds=predict_demand(demand.to_dict("records"),s)
-    rs=predict_risk(flight.to_dict("records"),s)
-    cs=predict_cost(flight.to_dict("records"),s)
-    assert sum(d["passengers"] for d in ds)>800
-    assert len(rs)==len(cs)==12
-    assert all(0<=r<=1 for r in rs.values())
-    assert all(c>=0 for c in cs.values())
 
-def test_missing_artifact_fails_closed(tmp_path):
-    with pytest.raises(model_store.ModelArtifactError):
-        model_store.load_artifact("Demand",tmp_path)
+    def fail(*args, **kwargs):
+        raise AssertionError("predictors must load prepared models without fitting")
+    monkeypatch.setattr(LinearRegression, "fit", fail)
+    monkeypatch.setattr(LogisticRegression, "fit", fail)
 
-def test_corrupt_artifact_rejected_before_deserialization(tmp_path, monkeypatch):
-    shutil.copytree(model_store.MODEL_ROOT/"Demand",tmp_path/"Demand")
-    p=tmp_path/"Demand"/"demand_model.joblib"
-    p.write_bytes(b"corruption")
-    def fail(*args,**kwargs):
+    _, flights, demand = load_inputs()
+    scenario = Scenario(use_predictions=True, weekend=True)
+    demand_result = predict_demand(demand.to_dict("records"), scenario)
+    risk_result = predict_risk(flights.to_dict("records"), scenario)
+    cost_result = predict_cost(flights.to_dict("records"), scenario)
+    assert sum(row["passengers"] for row in demand_result) > 800
+    assert len(risk_result) == len(cost_result) == 12
+    assert all(0 <= value <= 1 for value in risk_result.values())
+    assert all(value >= 0 for value in cost_result.values())
+    model_store.load_models.cache_clear()
+
+
+def test_corrupt_artifact_is_rejected_before_deserialization(tmp_path, monkeypatch):
+    ensure_demand_model(data_dir=DATA, model_root=tmp_path)
+    path = tmp_path / "Demand" / "demand_model.joblib"
+    path.write_bytes(b"corruption")
+    def fail(*args, **kwargs):
         raise AssertionError("corrupt model must not be deserialized")
-    monkeypatch.setattr(model_store.joblib,"load",fail)
-    with pytest.raises(model_store.ModelArtifactError,match="checksum mismatch"):
-        model_store.load_artifact("Demand",tmp_path)
+    monkeypatch.setattr(model_store.joblib, "load", fail)
+    with pytest.raises(model_store.ModelArtifactError, match="checksum mismatch"):
+        model_store.load_artifact("Demand", tmp_path)
+
 
 def test_offline_candidate_release_and_no_implicit_overwrite(tmp_path):
-    output=tmp_path/"candidate"
-    release,metrics=train_release(output)
-    assert len(metrics)==3
+    output = tmp_path / "candidate"
+    release, metrics = train_release(output)
+    assert len(metrics) == 3
     for name in model_store.MODEL_SPECS:
-        assert model_store.model_details(name,output)[1]["release_id"]==release
-        assert model_store.load_artifact(name,output) is not None
+        assert model_store.model_details(name, output)[1]["release_id"] == release
+        assert model_store.load_artifact(name, output) is not None
     with pytest.raises(FileExistsError):
         train_release(output)

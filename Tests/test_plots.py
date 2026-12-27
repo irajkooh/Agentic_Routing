@@ -84,6 +84,12 @@ def test_network_plot_places_airports_and_flight_legs_on_us_map():
     assert set(airport_trace.lon)=={-87.9048,-73.7781,-71.0096}
     assert all(not trace.showlegend for trace in figure.data[3:])
 
+def test_model_performance_plot_explains_skipped_preparation_when_predictions_are_off():
+    state=solve_routing()
+    figure=plot_manager._model_figure(state)
+    assert figure.layout.title.text=="Model preparation status"
+    assert "Prediction was OFF" in figure.layout.annotations[0].text
+
 def test_infeasible_plot_bundle(tmp_path):
     s=solve_routing({"closed_airport":"ATL"})
     d,_=save_run_plots(s,root=tmp_path)

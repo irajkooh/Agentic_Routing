@@ -21,4 +21,5 @@ class RoutingState(TypedDict,total=False):
     execution_log: Annotated[list[str],add]
     final_report: str
     scenario_profile: dict[str, Any]
+    model_status: dict[str, Any]
     exports: dict[str,str]

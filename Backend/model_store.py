@@ -1,4 +1,4 @@
-"""Load trusted, pre-trained, versioned model artifacts. Never fit at inference."""
+"""Load verified model artifacts prepared by the deterministic Trainer agent."""
 from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
@@ -48,18 +48,18 @@ def checksum(path: Path) -> str:
     return h.hexdigest()
 
 
-def model_details(name: str, root: Path = MODEL_ROOT):
+def model_details(name: str, root: Path | None = None):
     if name not in MODEL_SPECS:
         raise ModelArtifactError(f"Unknown model: {name}")
     spec = MODEL_SPECS[name]
-    folder = Path(root) / name
+    folder = Path(root or MODEL_ROOT) / name
     artifact = folder / spec["file"]
     try:
         metadata = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
         metrics = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))
         if not artifact.is_file():
             raise ModelArtifactError(f"{name} artifact is missing")
-        if (metadata.get("schema_version") != 1
+        if (metadata.get("schema_version") not in {1, 2}
                 or metadata.get("model") != name
                 or metadata.get("file") != spec["file"]
                 or metadata.get("features") != list(spec["features"])
@@ -83,7 +83,7 @@ def model_details(name: str, root: Path = MODEL_ROOT):
         ) from exc
 
 
-def load_artifact(name: str, root: Path = MODEL_ROOT):
+def load_artifact(name: str, root: Path | None = None):
     """Use only trusted release files. Joblib is pickle-based; never load user uploads."""
     path, _, _ = model_details(name, root)
     try:
@@ -102,10 +102,7 @@ def load_artifact(name: str, root: Path = MODEL_ROOT):
 
 @lru_cache(maxsize=1)
 def load_models():
-    """Cache one consistent deployment release for the lifetime of the worker."""
-    release_ids = {model_details(name)[1]["release_id"] for name in MODEL_SPECS}
-    if len(release_ids) != 1:
-        raise ModelArtifactError("Model bundle contains mixed release IDs; redeploy a complete release")
+    """Cache individually versioned models after the Trainer agent verifies them."""
     return {name: load_artifact(name) for name in MODEL_SPECS}
 
 

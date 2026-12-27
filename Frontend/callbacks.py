@@ -19,8 +19,19 @@ from Helpers.scenario_profiles import (
 )
 from Agents.supervisor_agent import scenario_json_from_text
 import json
+from html import escape
+from threading import Lock
+from Backend.model_store import load_artifact, model_details
+from Helpers.model_trainers import ensure_cost_model, ensure_demand_model, ensure_risk_model
+from Helpers.model_trainers.common import (
+    MAX_CHANGED_ROW_FRACTION,
+    MAX_MEAN_SHIFT_STD,
+    MAX_SCALE_SHIFT_FRACTION,
+    preview_model_action,
+)
 
 ROUTE_COLUMNS=["Origin","Destination","Path","Passengers","Cost/person","Hours/person","Expected delayed legs/person"]
+_MODEL_PREPARATION_LOCK = Lock()
 
 
 def automatic_prediction_mode(weekend, weather, congestion, fuel):
@@ -47,7 +58,125 @@ def automatic_prediction_toggle(weekend, weather, congestion, fuel):
 def begin_optimization(weekend, weather, congestion, fuel):
     """Show the prediction choice and lock Optimize before the solver starts."""
     return (*automatic_prediction_mode(weekend, weather, congestion, fuel),
-            gr.update(interactive=False))
+            gr.update(interactive=False), "", {})
+
+
+def balance_objective_weights(changed, cost, time, risk):
+    """Keep UI objective percentages integer-valued and summing to exactly 100."""
+    values = {"cost": int(round(cost)), "time": int(round(time)), "risk": int(round(risk))}
+    changed_value = max(0, min(100, values[changed]))
+    others = [name for name in ("cost", "time", "risk") if name != changed]
+    remaining = 100 - changed_value
+    prior = [max(0, values[name]) for name in others]
+    prior_total = sum(prior)
+    if prior_total:
+        proportional = [remaining * value / prior_total for value in prior]
+        allocations = [int(value) for value in proportional]
+        left = remaining - sum(allocations)
+        order = sorted(range(2), key=lambda index: proportional[index] - allocations[index], reverse=True)
+        for index in order[:left]:
+            allocations[index] += 1
+    else:
+        allocations = [remaining // 2, remaining // 2]
+        allocations[0] += remaining % 2
+    values[changed] = changed_value
+    values.update(zip(others, allocations))
+    return values["cost"], values["time"], values["risk"]
+
+
+def balance_cost_weight(cost, time, risk):
+    return tuple(gr.update(value=value) for value in balance_objective_weights("cost", cost, time, risk))
+
+
+def balance_time_weight(cost, time, risk):
+    return tuple(gr.update(value=value) for value in balance_objective_weights("time", cost, time, risk))
+
+
+def balance_risk_weight(cost, time, risk):
+    return tuple(gr.update(value=value) for value in balance_objective_weights("risk", cost, time, risk))
+
+
+def prepare_prediction_models(predictions):
+    """Check training-data drift and load or retrain prediction models before solving."""
+    if not predictions:
+        yield "", {}
+        return
+    models = (
+        ("Demand", ensure_demand_model),
+        ("Cost", ensure_cost_model),
+        ("Risk", ensure_risk_model),
+    )
+    lines = []
+    preparation = {}
+
+    def render():
+        entries = "".join(f"<li>{escape(line)}</li>" for line in lines)
+        return ("<div role='status' style='color:#176b9b;background:#eaf6ff;border-left:5px solid "
+                "#2586b5;padding:12px 16px;border-radius:7px;margin:8px 0'>"
+                "<b>Prediction model preparation</b><ul style='margin:6px 0 0;padding-left:22px'>"
+                f"{entries}</ul></div>")
+
+    def drift_summary(name, drift):
+        if not drift.get("available"):
+            return (f"{name} drift values: unavailable ({drift.get('reason', 'no prior profile')}); "
+                    f"current rows {drift.get('current_rows', 'unknown')}.")
+        pieces = [
+            f"rows {drift['previous_rows']} -> {drift['current_rows']} "
+            f"({drift['row_count_change_fraction']:.1%} count change)",
+            f"{drift['changed_row_fraction']:.1%} row contents changed "
+            f"(limit {MAX_CHANGED_ROW_FRACTION:.0%})",
+        ]
+        pieces.append("column schema " + ("matches" if drift.get("columns_match") else "changed"))
+        for column, values in drift.get("stats", {}).items():
+            pieces.append(
+                f"{column}: mean shift {values['mean_shift_old_std']:.3f} prior SD; "
+                f"std change {values['std_change_fraction']:.1%}"
+            )
+        pieces.append(
+            f"thresholds: mean shift > {MAX_MEAN_SHIFT_STD:.0%} SD or "
+            f"std change > {MAX_SCALE_SHIFT_FRACTION:.0%} retrains"
+        )
+        return f"{name} drift values: " + "; ".join(pieces) + "."
+
+    for name, ensure_model in models:
+        try:
+            with _MODEL_PREPARATION_LOCK:
+                decision, reason, drift = preview_model_action(name)
+                lines.append(drift_summary(name, drift))
+                preparation[name] = {"model": name, "action": "drift_checked",
+                                     "reason": reason, "drift": drift}
+                yield render(), dict(preparation)
+                if decision == "train":
+                    action_verb = "training" if any(token in reason.lower() for token in ("missing", "invalid")) else "retraining"
+                    conclusion = f"{name}: {action_verb} started because {reason}."
+                    preparation[name] = {"model": name, "action": "training",
+                                         "reason": reason, "drift": drift, "phase": "started"}
+                else:
+                    conclusion = f"{name}: no retraining; data is within drift limits, so the model will be reused."
+                    preparation[name] = {"model": name, "action": "loading",
+                                         "reason": reason, "drift": drift, "phase": "started"}
+                lines.append(conclusion)
+                yield render(), dict(preparation)
+                result = ensure_model()
+                # Trainer loads the complete bundle after this callback. Clear any
+                # prior process cache if one or more artifacts were just replaced.
+                if result["action"] == "trained":
+                    from Backend.model_store import load_models
+                    load_models.cache_clear()
+                load_artifact(name)
+                _, metadata, _ = model_details(name)
+                result = {"model": name, "action": result["action"],
+                          "reason": result["reason"], "release_id": metadata["release_id"],
+                          "drift": drift}
+                preparation[name] = result
+                verb = "trained and verified" if result["action"] == "trained" else "loaded and verified"
+                lines[-1] = f"{name} model {verb} (release {result['release_id']})."
+                yield render(), dict(preparation)
+        except Exception as exc:
+            lines.append(f"{name} model preparation failed: {exc}")
+            preparation[name] = {"model": name, "action": "failed", "reason": str(exc)}
+            yield render(), dict(preparation)
+            raise gr.Error(f"{name} model preparation failed: {str(exc)[:500]}") from exc
 
 
 def _with_automatic_prediction_mode(scenario):
@@ -394,7 +523,7 @@ def load_run_workspace(run_id,selected_profile=None):
 
 def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,connection,
                 closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit,provider,
-                scenario_profile=None,conversion_ready=False):
+                scenario_profile=None,conversion_ready=False,model_preparation=None):
     try:
         if conversion_ready is not True:
             raise ValueError("Convert the planning note to JSON, review it, and apply it before optimizing.")
@@ -420,6 +549,28 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
                           scenario.model_dump(exclude={"llm_provider"})==preset.model_dump(exclude={"llm_provider"})}
         state=solve_routing(scenario,flights.to_dict("records"),demand.to_dict("records"),
                             scenario_profile=profile_info)
+        if scenario.use_predictions and isinstance(model_preparation,dict):
+            from Backend.model_store import MODEL_SPECS, model_details
+            prepared={}
+            for name in MODEL_SPECS:
+                item=model_preparation.get(name)
+                if not isinstance(item,dict) or item.get("action") not in {"trained","loaded"}:
+                    continue
+                _,metadata,_=model_details(name)
+                if item.get("release_id") and item["release_id"]!=metadata["release_id"]:
+                    continue
+                prepared[name]={"model":name,"action":item["action"],
+                                 "reason":item.get("reason","Verified by the UI preparation step."),
+                                 "release_id":metadata["release_id"],
+                                 "drift":item.get("drift")}
+            if len(prepared)==len(MODEL_SPECS):
+                state["model_status"]=prepared
+                state["execution_log"]=[line for line in state.get("execution_log",[])
+                                         if not line.startswith("Trainer:")]
+                state["execution_log"][1:1]=[
+                    f"Trainer: {name} {item['action']} — {item['reason']} (release {item['release_id']})."
+                    for name,item in prepared.items()
+                ]
         # Persistence belongs to this UI callback, which is chained only from
         # the Optimize routing button. All other solver entry points are pure.
         state["exports"]=export_solution(state,output_dir=OPTIMIZED_RUNS_ROOT)

@@ -12,11 +12,13 @@ __pycache__/
 .cache/
 .DS_Store
 /Optimized_Runs/
-Trained-models/**/*.pkl
-Trained-models/**/*.joblib
-!Trained-models/Demand/demand_model.joblib
-!Trained-models/Risk/risk_model.joblib
-!Trained-models/Cost/cost_model.joblib
+# Runtime-trained model artifacts and reports are local state, not release inputs.
+Trained-models/Demand/*
+!Trained-models/Demand/.gitkeep
+Trained-models/Cost/*
+!Trained-models/Cost/.gitkeep
+Trained-models/Risk/*
+!Trained-models/Risk/.gitkeep
 Trained-models/**/*.pt
 
 # Offline candidate releases (promote only approved model files).

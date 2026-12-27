@@ -49,6 +49,7 @@ def test_profile_controls_match_ui_units_and_count():
     assert controls[4] == 5.0  # spare capacity is shown as percent in the UI
     assert controls[10] == 1.2  # demand multiplier
     assert controls[12] is True  # predictive models enabled
+    assert sum(controls[1:4]) == 100
 
 
 def test_unknown_or_unsafe_profile_name_is_rejected():
@@ -92,7 +93,12 @@ def test_dashboard_created_profile_saves_full_settings_and_inputs(tmp_path, monk
     assert (tmp_path / f"{second}.json").is_file()
 
 
-def test_editable_profiles_run_through_agent_workflow():
+def test_editable_profiles_run_through_agent_workflow(tmp_path, monkeypatch):
+    from Backend import model_store
+    from Helpers.train_models import train_release
+    train_release(tmp_path)
+    monkeypatch.setattr(model_store, "MODEL_ROOT", tmp_path)
+    model_store.load_models.cache_clear()
     expected_agents = (
         "Supervisor:", "Network:", "Demand:", "Risk:", "Cost:",
         "Routing:", "Optimization:", "Validation:",
@@ -103,3 +109,4 @@ def test_editable_profiles_run_through_agent_workflow():
         assert result["validation"]["valid"], name
         assert all(any(line.startswith(agent) for line in result["execution_log"])
                    for agent in expected_agents), name
+    model_store.load_models.cache_clear()

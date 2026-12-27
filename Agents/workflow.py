@@ -9,6 +9,7 @@ from Agents.routing_agent import routing_agent
 from Agents.optimization_agent import optimization_agent
 from Agents.validation_agent import validation_agent
 from Agents.disruption_agent import disruption_agent
+from Agents.trainer_agent import trainer_agent
 from Backend.disruption_engine import recovery_allowed
 
 def next_action(state):
@@ -36,15 +37,16 @@ def failure(state):
 
 def build_workflow():
     graph=StateGraph(RoutingState)
-    nodes={"supervisor":supervisor,"network":network_agent,"demand":demand_agent,
+    nodes={"supervisor":supervisor,"trainer":trainer_agent,"network":network_agent,"demand":demand_agent,
            "risk":risk_agent,"cost":cost_agent,"routing":routing_agent,"optimization":optimization_agent,
            "validation":validation_agent,"disruption":disruption_agent,"report":report,"failure":failure}
     for name,fn in nodes.items():
         graph.add_node(name,fn)
     graph.add_edge(START,"supervisor")
+    graph.add_edge("supervisor", "trainer")
     preparation=["network","demand","risk","cost"]
     for node in preparation:
-        graph.add_edge("supervisor",node)
+        graph.add_edge("trainer",node)
     graph.add_edge(preparation,"routing")
     graph.add_edge("routing","optimization")
     graph.add_edge("optimization","validation")
