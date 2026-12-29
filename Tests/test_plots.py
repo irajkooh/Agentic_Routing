@@ -84,11 +84,34 @@ def test_network_plot_places_airports_and_flight_legs_on_us_map():
     assert set(airport_trace.lon)=={-87.9048,-73.7781,-71.0096}
     assert all(not trace.showlegend for trace in figure.data[3:])
 
-def test_model_performance_plot_explains_skipped_preparation_when_predictions_are_off():
+def test_comparison_plot_includes_optimizer_and_baseline_values(tmp_path):
     state=solve_routing()
-    figure=plot_manager._model_figure(state)
-    assert figure.layout.title.text=="Model preparation status"
-    assert "Prediction was OFF" in figure.layout.annotations[0].text
+    directory,_=save_run_plots(state,root=tmp_path)
+    manifest=json.loads((directory/"manifest.json").read_text())
+    assert "09_optimizer_vs_baseline.html" in manifest["figures"]
+    assert not any("model_performance" in name for name in manifest["figures"])
+    html=(directory/"09_optimizer_vs_baseline.html").read_text()
+    assert "Optimizer vs shortest-hop-first baseline" in html
+    assert "Exact KPI values" in html
+
+def test_model_performance_is_saved_for_prediction_enabled_run(tmp_path, monkeypatch):
+    state=solve_routing()
+    state={**state,"scenario":state["scenario"].model_copy(update={"use_predictions":True})}
+    model_root=tmp_path/"Trained-models"
+    for name,metrics in (("Demand",{"mae":1.2}),
+                         ("Cost",{"mae":2.3}),
+                         ("Risk",{"roc_auc":0.81})):
+        folder=model_root/name
+        folder.mkdir(parents=True)
+        (folder/"metrics.json").write_text(json.dumps(metrics))
+    monkeypatch.setattr(plot_manager,"MODEL_ROOT",model_root)
+    directory,_=save_run_plots(state,root=tmp_path/"runs")
+    manifest=json.loads((directory/"manifest.json").read_text())
+    assert len(manifest["figures"])==10
+    assert "10_model_performance.html" in manifest["figures"]
+    html=(directory/"10_model_performance.html").read_text()
+    assert "Held-out model metrics" in html
+    assert "MAE" in html and "ROC-AUC" in html
 
 def test_infeasible_plot_bundle(tmp_path):
     s=solve_routing({"closed_airport":"ATL"})

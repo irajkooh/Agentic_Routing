@@ -39,6 +39,26 @@ def default_scenario_profile_name():
     raise ValueError("Scenarios/ must contain one preset marked as the default scenario.")
 
 
+def load_default_scenario_profile():
+    """Load the saved default, or build the baseline in memory when presets are absent."""
+    try:
+        return load_scenario_profile(default_scenario_profile_name())
+    except ValueError:
+        airports, flights, demand = load_inputs()
+        scenario = Scenario(request=load_prompt("default_request"))
+        parsed_flights, parsed_demand = parse_records(
+            flights.to_dict("records"), demand.to_dict("records"), airports.airport.tolist()
+        )
+        return {
+            "name": "baseline (built-in)",
+            "display_name": "Baseline (built-in)",
+            "description": "Runtime fallback used when Scenarios/ has no default preset.",
+            "scenario": scenario,
+            "input_data": {"flights": parsed_flights, "demand": parsed_demand},
+            "field_guide": {},
+        }
+
+
 def load_scenario_profile(name):
     """Load one complete editable preset, including its raw table defaults."""
     if not isinstance(name, str) or not _PROFILE_NAME.fullmatch(name):
@@ -65,6 +85,30 @@ def load_scenario_profile(name):
             "field_guide": data.get("field_guide", {})}
 
 
+def scenario_profile_match(name, scenario, flights, demand):
+    """Record whether run settings and both input tables match a saved preset."""
+    try:
+        profile = load_scenario_profile(name)
+    except ValueError:
+        return {"name": name or "custom", "matches_preset": False,
+                "settings_match_preset": False, "inputs_match_preset": False}
+    settings_match = (
+        scenario.model_dump(mode="json", exclude={"llm_provider"})
+        == profile["scenario"].model_dump(mode="json", exclude={"llm_provider"})
+    )
+    inputs_match = (
+        flights == profile["input_data"]["flights"]
+        and demand == profile["input_data"]["demand"]
+    )
+    return {
+        "name": name,
+        "display_name": profile.get("display_name", name),
+        "matches_preset": settings_match and inputs_match,
+        "settings_match_preset": settings_match,
+        "inputs_match_preset": inputs_match,
+    }
+
+
 def save_scenario_profile(name, scenario, flights, demand):
     """Save a validated user-created scenario without replacing an existing preset."""
     if not isinstance(name, str):
@@ -82,7 +126,7 @@ def save_scenario_profile(name, scenario, flights, demand):
     )
     if not SCENARIO_DIR.is_dir():
         SCENARIO_DIR.mkdir(parents=True)
-    default_profile = load_scenario_profile(default_scenario_profile_name())
+    default_profile = load_default_scenario_profile()
     created_local = datetime.now().astimezone()
     created_utc = created_local.astimezone(timezone.utc)
     name = create_scenario_id(base_name, now=created_local)
@@ -105,6 +149,34 @@ def save_scenario_profile(name, scenario, flights, demand):
     }
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return name
+
+
+def delete_user_scenario_profile(name):
+    """Delete only a timestamped user-created preset, never a bundled preset."""
+    if not isinstance(name, str) or not _PROFILE_NAME.fullmatch(name):
+        return False
+    path = SCENARIO_DIR / f"{name}.json"
+    if path.is_symlink() or not path.is_file():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if data.get("is_default") is True or not str(data.get("description", "")).startswith("User-created scenario:"):
+        return False
+    path.unlink()
+    return True
+
+
+def delete_scenario_profile(name):
+    """Delete a selected saved preset, including the bundled default preset."""
+    if not isinstance(name, str) or not _PROFILE_NAME.fullmatch(name):
+        raise ValueError("Choose a saved scenario preset to delete.")
+    path = SCENARIO_DIR / f"{name}.json"
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("That scenario preset no longer exists. Refresh the preset list.")
+    path.unlink()
+    return True
 
 
 def scenario_to_control_values(scenario):

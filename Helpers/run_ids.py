@@ -19,15 +19,23 @@ def _unique_suffix(suffix):
     return suffix or uuid.uuid4().hex[:8]
 
 
-def create_run_id(label="optimization", *, now=None, suffix=None):
-    """Return ``YYYYMMDD HHMMSS-UTC offset ±HHMM-<label> <suffix>``."""
+def create_run_id(label="optimization", *, now=None, suffix=None, scenario_name=None):
+    """Return a scenario-prefixed, local-time run identifier."""
     local, offset_text = _local_time_and_offset(now)
     safe_label = "".join(char if char.isalnum() or char in "-_" else "-" for char in str(label))
     safe_label = safe_label.strip("-_") or "run"
     unique_suffix = _unique_suffix(suffix)
     timestamp = local.strftime("%Y%m%d %H%M%S")
     offset_text = offset_text.replace(":", "")
-    return f"{timestamp}-UTC offset {offset_text}-{safe_label} {unique_suffix}"
+    run_id = f"{timestamp}-UTC offset {offset_text}-{safe_label} {unique_suffix}"
+    if scenario_name:
+        safe_scenario = "".join(
+            char if char.isalnum() or char in "-_" else "_"
+            for char in str(scenario_name).strip().lower()
+        ).strip("-_")
+        if safe_scenario:
+            return f"{safe_scenario} {run_id}"
+    return run_id
 
 
 def create_scenario_id(name, *, now=None, suffix=None):

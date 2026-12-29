@@ -10,9 +10,32 @@ from Helpers.scenario_profiles import (
     default_scenario_profile_name,
     list_scenario_profiles,
     load_scenario_profile,
+    scenario_profile_match,
     scenario_control_values,
     save_scenario_profile,
 )
+
+
+def test_preset_match_requires_settings_and_both_input_tables(monkeypatch):
+    scenario=Scenario(request="Exact preset")
+    flights=[{"origin":"ORD","destination":"ATL","capacity":10,"cost":100,"hours":2,"risk":.2}]
+    demand=[{"origin":"ORD","destination":"ATL","passengers":8}]
+    profile={"scenario":scenario,"input_data":{"flights":flights,"demand":demand}}
+    monkeypatch.setattr("Helpers.scenario_profiles.load_scenario_profile",lambda name:profile)
+
+    exact=scenario_profile_match("preset",scenario,flights,demand)
+    assert exact["matches_preset"] and exact["settings_match_preset"] and exact["inputs_match_preset"]
+
+    changed_flights=[{**flights[0],"capacity":9}]
+    edited_input=scenario_profile_match("preset",scenario,changed_flights,demand)
+    assert not edited_input["matches_preset"]
+    assert edited_input["settings_match_preset"] and not edited_input["inputs_match_preset"]
+
+    edited_settings=scenario_profile_match(
+        "preset",scenario.model_copy(update={"weather":.8}),flights,demand
+    )
+    assert not edited_settings["matches_preset"]
+    assert not edited_settings["settings_match_preset"] and edited_settings["inputs_match_preset"]
 
 
 def test_all_editable_scenarios_validate_and_exercise_agent_modes():

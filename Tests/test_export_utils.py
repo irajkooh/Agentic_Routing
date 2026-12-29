@@ -27,7 +27,7 @@ def test_export_solution_creates_missing_runs_folder(tmp_path):
 
     assert runs_root.is_dir()
     assert run_directory.parent == runs_root
-    assert re.match(r"^\d{8} \d{6}-UTC offset [+-]\d{4}-optimization [0-9a-f]{8}$", run_directory.name)
+    assert re.match(r"^test \d{8} \d{6}-UTC offset [+-]\d{4}-optimization [0-9a-f]{8}$", run_directory.name)
     assert Path(exports["scenario"]) == run_directory / "scenario.json"
     assert Path(exports["csv"]).is_file()
     assert Path(exports["json"]).is_file()
@@ -45,6 +45,9 @@ def test_run_id_uses_requested_readable_local_time_format():
     local = datetime(2026, 12, 26, 11, 6, 50, tzinfo=timezone(timedelta(hours=-6)))
     assert create_run_id("optimization", now=local, suffix="ccb27512") == (
         "20261226 110650-UTC offset -0600-optimization ccb27512"
+    )
+    assert create_run_id("optimization", now=local, suffix="ccb27512", scenario_name="Scenario 1") == (
+        "scenario_1 20261226 110650-UTC offset -0600-optimization ccb27512"
     )
 
 

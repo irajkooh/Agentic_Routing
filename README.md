@@ -115,20 +115,33 @@ reused or retrained and why. Newly trained artifacts are
 evaluated, integrity-checked, and loaded before prediction starts. Per-model actions, reasons, and
 release IDs are included in the run log. `python -m Helpers.train_models` remains available for an
 explicit offline three-model release.
-The model-performance plot shows held-out MAE for Demand and Cost and ROC-AUC for Risk. For an OFF
-run, it explains that model preparation was skipped instead of showing an empty plot.
 Each new routing report and scenario snapshot includes a `model_preparation` object recording the
 model action, reason, and release for each agent, or `skipped` when prediction was OFF.
+
+The **Results** tab compares the optimized allocation with a deterministic shortest-hop-first
+baseline. It assigns each demand row to its fewest-leg routes in row order and shares flight
+capacity across origin-destination pairs. Both results use the same prepared demand, routes, costs,
+risk values, and scenario constraints. The comparison shows passengers served, service rate, total
+cost, mean journey time, expected delayed legs, and the weighted objective. The interactive chart
+shows change from the baseline with hover details, and an adjacent table lists exact values. A
+positive chart value means improvement; service is shown in percentage points and the other chart
+values are percent reductions. Model held-out metrics remain available in the Settings inventory
+and in a separate model-performance plot when prediction mode is ON. When prediction mode is OFF,
+that plot is not generated and Results explains that model checks and evaluation were skipped.
 
 The app starts without creating run or plot files. Only clicking **Optimize routing** creates a
 timestamped `Optimized_Runs/<run-id>/` folder, after the scenario JSON has been reviewed and applied.
 Preset saves, startup, solver calls from agents, and the optional MCP solver tool do not persist runs.
 Each completed optimization creates the allocation, report, log, scenario snapshot, and a `plots/`
-subfolder containing nine interactive HTML reports and nine SVG previews. Open the HTML or SVG
+subfolder containing nine core interactive HTML reports and nine SVG previews. Prediction-enabled
+runs add a tenth HTML report and SVG preview for model performance. Open the HTML or SVG
 files in that run's `plots/` folder. With the recommended VS Code extension installed, HTML reports
 open in Chrome on a single click. Use the **Runs** tab to browse prior timestamped runs, inspect
 their reports, scenario snapshots, allocations and logs, and open or download plot files. Select
 several runs for deletion or choose **Delete all saved runs**.
+The ninth core plot is `09_optimizer_vs_baseline`. Prediction-enabled runs also include
+`10_model_performance`; prediction-off runs omit it and show why in Results. Existing saved runs
+keep their original plots; create a new run to get these artifacts in that run's bundle.
 Run folder names use the computer's local date and time and include the numeric UTC offset, for
 example `20261226 110650-UTC offset -0600-optimization ccb27512`. The report and scenario metadata retain an
 ISO 8601 UTC creation timestamp.
@@ -179,8 +192,8 @@ pings the configured Space every 10 minutes; see the deployment guide for its be
 - Run outputs: each optimization creates a timestamped folder directly in `Optimized_Runs/` containing its
   allocation CSV, JSON report, execution log, and `scenario.json` with its exact settings and input
   rows. The Runs tab browses these folders and can delete selected runs or all saved runs.
-- Run plots: nine HTML reports and SVG previews in `Optimized_Runs/<run-id>/plots/`, beside the other
-  artifacts for that optimization.
+- Run plots: nine core HTML reports and SVG previews in `Optimized_Runs/<run-id>/plots/`, plus a
+  model-performance HTML report and SVG preview when prediction mode is ON.
 - Route allocation CSV files use UTF-8 with a BOM so spreadsheet apps recognize Unicode arrows.
 - Trained models: prediction-enabled optimizations check drift and load or retrain each model as needed. `Trained-models/` can be absent when predictions are off; use `python -m Helpers.train_models` for an explicit offline three-model release.
 - Helpers: setup and deployment, export and data tools, and plot generation.

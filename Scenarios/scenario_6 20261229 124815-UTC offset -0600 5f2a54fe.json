@@ -1,11 +1,14 @@
 {
-  "description": "ATL closure exercising network changes and opt-in partial-service recovery.",
+  "name": "Atlanta storm recovery",
+  "description": "Editable synthetic preset: Atlanta storm recovery.",
+  "created_at_local": "2026-12-29T12:48:15-06:00",
+  "created_at_utc": "2026-12-29T18:48:15+00:00",
   "scenario": {
-    "request": "Plan around the ATL closure. Use partial service only if full service is infeasible.",
+    "request": "atlanta airport stormy. serve all passengers",
     "weights": [
-      45,
-      25,
-      30
+      45.0,
+      25.0,
+      30.0
     ],
     "spare_capacity": 0.0,
     "max_stops": 2,
@@ -94,7 +97,7 @@
     }
   },
   "input_data": {
-    "source": "Data/Synthetic/flights.csv and Data/Synthetic/demand.csv; edit these rows for this scenario.",
+    "source": "Saved from the Optimize tab using the current editable inputs.",
     "flights": [
       {
         "origin": "ORD",
@@ -241,8 +244,5 @@
       }
     ]
   },
-  "name": "Atlanta closure with partial service",
-  "is_default": false,
-  "created_at_local": "2026-12-24T11:24:26-06:00",
-  "created_at_utc": "2026-12-24T17:24:26+00:00"
+  "is_default": false
 }

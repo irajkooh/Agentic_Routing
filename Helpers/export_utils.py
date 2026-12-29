@@ -12,14 +12,18 @@ def export_solution(state, output_dir):
     """Save outputs under an explicit destination chosen by the caller."""
     output_root=Path(output_dir)
     created_at=datetime.now(timezone.utc)
-    run_id=create_run_id("optimization")
+    profile=state.get("scenario_profile",{})
+    scenario_name=profile.get("display_name") or profile.get("name")
+    if isinstance(scenario_name,str) and scenario_name.lower()=="custom":
+        scenario_name="custom"
+    run_id=create_run_id("optimization",scenario_name=scenario_name)
     directory=output_root/run_id
     directory.mkdir(parents=True,exist_ok=False)
     safe_state=state
     if not state.get("validation",{}).get("valid"):
         safe_state={**state,"solution":{**state.get("solution",{}),"allocations":[]}}
     report={key:safe_state[key] for key in
-            ("plan","solution","validation","execution_log","final_report")
+            ("plan","solution","validation","execution_log","final_report","comparison")
             if key in safe_state}
     report["created_at_utc"]=created_at.isoformat()
     report["run_id"]=run_id

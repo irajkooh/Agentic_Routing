@@ -24,6 +24,18 @@ def test_app_ui_starts_without_optimized_runs_directory(tmp_path,monkeypatch):
     assert demo is not None
     assert not missing_runs.exists()
 
+def test_app_ui_starts_without_scenarios_or_optimized_runs(tmp_path,monkeypatch):
+    from Frontend import gradio_ui
+    from Helpers import scenario_profiles
+    monkeypatch.setattr(scenario_profiles,"SCENARIO_DIR",tmp_path/"Scenarios")
+    monkeypatch.setattr(gradio_ui,"list_scenario_profiles",lambda:[])
+    monkeypatch.setattr(gradio_ui,"OPTIMIZED_RUNS_ROOT",tmp_path/"Optimized_Runs")
+    monkeypatch.setattr(gradio_ui,"list_saved_runs",lambda:[])
+    demo=create_ui()
+    assert demo is not None
+    assert not (tmp_path/"Scenarios").exists()
+    assert not (tmp_path/"Optimized_Runs").exists()
+
 def test_gradio_controls():
     demo=create_ui()
     cfg=demo.config
@@ -34,6 +46,7 @@ def test_gradio_controls():
     profile=next(c for c in components if c["props"].get("elem_id")=="scenario-profile")
     scenario_json=next(c for c in components if c["props"].get("elem_id")=="scenario-json-editor")
     chat=next(c for c in components if c["props"].get("elem_id")=="system-help-chat")
+    copy_chat=next(c for c in components if c["props"].get("elem_id")=="copy-conversation-button")
     report_view=next(c for c in components if c["props"].get("elem_id")=="run-report-view")
     scenario_view=next(c for c in components if c["props"].get("elem_id")=="run-scenario-view")
     validation_view=next(c for c in components if c["props"].get("label")=="Independent validation and metrics")
@@ -73,18 +86,23 @@ def test_gradio_controls():
     assert prediction_feedback["props"].get("value") in (None, "")
     assert "date/time and UTC offset" in save_help["props"]["value"]
     assert any(d.get("inputs")==[toggle["id"]] and d.get("outputs")==[panel["id"]] for d in cfg["dependencies"])
-    run_picker=next(c for c in components if c["props"].get("label")=="Saved optimization run")
-    preset_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[profile["id"]])
+    run_picker=next(c for c in components if c["props"].get("elem_id")=="saved-run-selector")
+    delete_confirmation=next(c for c in components
+                             if c["props"].get("label","").startswith("I understand this deletes the selected runs"))
+    preset_event=next(d for d in cfg["dependencies"]
+                      if (profile["id"],"select") in d.get("targets",[]))
+    assert preset_event.get("inputs")==[profile["id"],delete_confirmation["id"]]
     assert (profile["id"],"select") in preset_event.get("targets",[])
-    assert len(preset_event.get("outputs",[]))==32
+    assert len(preset_event.get("outputs",[]))==33
+    assert preset_event.get("api_name")=="load_selected_scenario_preset"
     assert provider["id"] not in preset_event.get("outputs",[])
     assert run["id"] in preset_event.get("outputs",[])
     assert run_picker["id"] in preset_event.get("outputs",[])
     network=next(c for c in components if c["props"].get("label")=="Routing network")
     assert network["id"] in preset_event.get("outputs",[])
     preset_workspace=next(d for d in cfg["dependencies"] if d.get("trigger_after")==preset_event["id"])
-    assert preset_workspace.get("api_name")=="load_run_workspace"
-    assert len(preset_workspace["outputs"])==61
+    assert preset_workspace.get("api_name")=="load_run_selection"
+    assert len(preset_workspace["outputs"])==65
     assert any(scenario_json["id"] in d.get("outputs",[]) for d in cfg["dependencies"])
     conversion_status=next(c for c in components if c["props"].get("value")=="Conversion status appears here.")
     convert_button=next(c for c in components if c["props"].get("value")=="Convert text to scenario JSON")
@@ -108,11 +126,15 @@ def test_gradio_controls():
     assert len([c for c in components if c["props"].get("elem_id","").startswith("system-faq-")])==10
     assert any(c["props"].get("label")=="Scenario field guide" for c in components)
     assert chat["props"]["type"]=="messages"
+    copy_event=next(d for d in cfg["dependencies"] if (copy_chat["id"],"click") in d.get("targets",[]))
+    assert copy_event.get("inputs")==[chat["id"]]
+    assert "navigator.clipboard.writeText(transcript)" in copy_event.get("js","")
+    assert "Copied ${messages?.length || 0} messages." in copy_event.get("js","")
     assert provider["props"].get("value") is None
     save_event=next(d for d in cfg["dependencies"] if d.get("api_name")=="save_dashboard_scenario")
     assert (save_scenario["id"],"click") in save_event.get("targets",[])
     assert len(save_event.get("outputs",[]))==11
-    assert next(c for c in components if c["props"].get("label")=="Saved optimization run")["id"] not in save_event.get("outputs",[])
+    assert run_picker["id"] not in save_event.get("outputs",[])
     assert not any(d.get("trigger_after")==save_event["id"] for d in cfg["dependencies"])
     assert any((run["id"],"click") in d.get("targets",[]) for d in cfg["dependencies"])
     assert any((scenario_json["id"],"change") in d.get("targets",[]) and run["id"] in d.get("outputs",[])
@@ -123,10 +145,9 @@ def test_gradio_controls():
     tabs=[c["props"]["label"] for c in components if c["type"]=="tabitem"]
     assert tabs[0:4]==["Workflow","Optimize","Results","Chat"] and "Runs" in tabs
     assert tabs.index("Chat")==tabs.index("Results")+1
-    assert any(c["props"].get("label")=="Delete all saved runs" for c in components)
-    assert any(c["props"].get("label")=="Runs to delete (select multiple)" for c in components)
-    run_picker=next(c for c in components if c["props"].get("label")=="Saved optimization run")
-    delete_picker=next(c for c in components if c["props"].get("label")=="Runs to delete (select multiple)")
+    assert not any(c["props"].get("label")=="Delete all saved runs" for c in components)
+    assert run_picker["props"].get("multiselect") is False
+    assert "select multiple or All saved runs to delete" in run_picker["props"].get("label","")
     prediction_step=next(d for d in cfg["dependencies"] if (run["id"],"click") in d.get("targets",[]))
     optimize_step=next(d for d in cfg["dependencies"] if d.get("trigger_after")==prediction_step["id"])
     run_step=next(d for d in cfg["dependencies"] if d.get("trigger_after")==optimize_step["id"])
@@ -148,9 +169,17 @@ def test_gradio_controls():
     assert model_progress["id"] in optimize_step.get("outputs",[])
     assert run_step.get("api_name") is False
     assert run_picker["id"] in run_step.get("outputs",[])
-    assert delete_picker["id"] in run_step.get("outputs",[])
+    delete_mode=next(d for d in cfg["dependencies"]
+                     if (delete_confirmation["id"],"change") in d.get("targets",[]))
+    assert delete_mode.get("api_name")=="update_run_delete_mode"
+    assert run_picker["id"] in delete_mode.get("outputs",[])
+    runs_tab=next(c for c in components if c["type"]=="tabitem" and c["props"].get("label")=="Runs")
+    tab_reset=next(d for d in cfg["dependencies"]
+                   if (runs_tab["id"],"select") in d.get("targets",[]))
+    assert tab_reset.get("api_name","").startswith("reset_run_selection")
+    assert delete_confirmation["id"] in tab_reset.get("outputs",[])
     workspace_event=next(d for d in cfg["dependencies"] if d.get("inputs")==[run_picker["id"],profile["id"]])
-    assert workspace_event.get("api_name")=="load_run_workspace" and len(workspace_event["outputs"])==61
+    assert workspace_event.get("api_name")=="load_run_selection" and len(workspace_event["outputs"])==65
     assert profile["props"].get("value") is None
     assert run_picker["props"].get("value") is None
     plot_picker=next(c for c in components if c["props"].get("label")=="Select plot")
@@ -175,6 +204,8 @@ def test_gradio_controls():
     plot_picker=next(c for c in components if c["props"].get("label")=="Select plot")
     plot_event=next(d for d in cfg["dependencies"] if (plot_picker["id"],"input") in d.get("targets",[]))
     assert "window.open" in plot_event.get("js","")
+    assert "runIds.length === 1 ? runIds[0]" in plot_event.get("js","")
+    assert ": runIds;" in plot_event.get("js","")
     assert "font-weight: 700" in styles
     assert '#main-tabs button[role="tab"]' in styles
     assert "color: #0f766e !important" in styles
@@ -368,6 +399,15 @@ def test_selecting_scenario_preset_clears_previous_conversion_draft(monkeypatch)
     assert "fresh JSON draft" in values[29]
     assert values[30] is None and values[31]["value"] is None
 
+
+def test_stale_deleted_scenario_selection_is_cleared(monkeypatch):
+    from Frontend import callbacks
+    monkeypatch.setattr(callbacks,"list_scenario_profiles",lambda:["scenario_1"])
+    values=callbacks.load_selected_scenario_preset("scenario_6 deleted preset")
+    assert len(values)==33
+    assert values[-1]["choices"]==["scenario_1"]
+    assert values[-1]["value"] is None
+
 def test_dashboard_preset_validation_is_inline_and_provider_optional(monkeypatch):
     from Frontend import callbacks
     _,flights,demand=load_inputs()
@@ -423,7 +463,7 @@ def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkey
     monkeypatch.setattr(callbacks,"load_run_details",lambda run_id: details)
 
     values=callbacks.load_run_workspace("run-id")
-    assert len(values)==61
+    assert len(values)==65
     assert "run-id" in values[0]
     assert "run-id" in values[3]
     assert "run-id" in values[5]
@@ -431,31 +471,31 @@ def test_saved_run_loads_its_scenario_inputs_and_outputs_across_workspace(monkey
     assert values[10]=="Saved run plan" and values[11]=="Saved agent event"
     assert json.loads(values[15])==report["validation"]
     assert "\n  \"capacity\": [" in values[15] and "root=" not in values[15]
-    assert values[22]=="Run specific scenario"
-    assert values[32]==1.25
-    assert values[40].iloc[0].passengers==8
-    assert values[41].iloc[0].origin=="ORD"
-    assert values[42]==""
-    assert values[43] is False
-    assert values[47]["interactive"] is False
-    assert values[52]=="Run summary"
-    assert json.loads(values[54])==report
-    assert json.loads(values[55])["scenario"]["request"]=="Run specific scenario"
-    assert "\n  \"validation\": {" in values[54]
-    assert "\n  \"input_data\": {" in values[55]
-    assert values[58]["value"] is None and values[59] is None
-    assert values[60].startswith("### Active run settings")
-    assert "Prediction decision: ON" in values[51]
+    assert values[26]=="Run specific scenario"
+    assert values[36]==1.25
+    assert values[44].iloc[0].passengers==8
+    assert values[45].iloc[0].origin=="ORD"
+    assert values[46]==""
+    assert values[47] is False
+    assert values[51]["interactive"] is False
+    assert values[56]=="Run summary"
+    assert json.loads(values[58])==report
+    assert json.loads(values[59])["scenario"]["request"]=="Run specific scenario"
+    assert "\n  \"validation\": {" in values[58]
+    assert "\n  \"input_data\": {" in values[59]
+    assert values[62]["value"] is None and values[63] is None
+    assert values[64].startswith("### Active run settings")
+    assert "Prediction decision: ON" in values[55]
 
 
 def test_empty_workspace_has_no_prediction_decision():
     from Frontend import callbacks
     values=callbacks.load_run_workspace(None)
-    assert len(values)==61
+    assert len(values)==65
     assert values[13] is None
-    assert values[50]=="" and values[51]==""
     assert values[54]=="" and values[55]==""
-    assert values[58]["value"] is None and values[59] is None
+    assert values[58]=="" and values[59]==""
+    assert values[62]["value"] is None and values[63] is None
 
 def test_callback_and_exports(tmp_path,monkeypatch):
     from Frontend import callbacks
@@ -475,21 +515,26 @@ def test_callback_and_exports(tmp_path,monkeypatch):
     validation=json.loads(result[7])
     assert validation["valid"] and validation["served"]==800
     assert "\n  \"capacity\": [" in result[7] and "root=" not in result[7]
-    assert Path(result[8]).read_text(encoding="utf-8-sig").startswith("Origin,Destination")
-    assert json.loads(Path(result[9]).read_text())["validation"]["valid"]
-    assert Path(result[8]).parent == Path(result[9]).parent == Path(result[11]).parent
-    assert Path(result[8]).parent.parent == output_root
-    assert "Optimization:" in Path(result[11]).read_text()
-    assert "Prediction mode: OFF" in Path(result[11]).read_text()
-    snapshot=json.loads(Path(result[12]).read_text())
-    assert Path(result[12]).parent == Path(result[8]).parent
-    assert Path(result[12]).name == "scenario.json"
+    assert result[8] is not None
+    assert len(result[9])==6
+    assert result[10] is None
+    assert "prediction mode was OFF" in result[11]
+    assert Path(result[12]).read_text(encoding="utf-8-sig").startswith("Origin,Destination")
+    report=json.loads(Path(result[13]).read_text())
+    assert report["validation"]["valid"] and "comparison" in report
+    assert Path(result[12]).parent == Path(result[13]).parent == Path(result[15]).parent
+    assert Path(result[12]).parent.parent == output_root
+    assert "Optimization:" in Path(result[15]).read_text()
+    assert "Prediction mode: OFF" in Path(result[15]).read_text()
+    snapshot=json.loads(Path(result[16]).read_text())
+    assert Path(result[16]).parent == Path(result[12]).parent
+    assert Path(result[16]).name == "scenario.json"
     assert snapshot["scenario_profile"]["name"]=="custom"
     assert snapshot["scenario"]["demand_factor"]==1
     assert len(snapshot["input_data"]["flights"])==12
     assert len(snapshot["input_data"]["demand"])==9
-    assert Path(result[10]).is_file() and Path(result[10]).name=="plots.zip"
-    assert Path(result[10]).parent == Path(result[8]).parent / "plots"
+    assert Path(result[14]).is_file() and Path(result[14]).name=="plots.zip"
+    assert Path(result[14]).parent == Path(result[12]).parent / "plots"
 
 
 def test_plot_failure_rolls_back_unpaired_output_run(tmp_path,monkeypatch):

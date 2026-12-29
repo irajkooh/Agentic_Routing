@@ -1,29 +1,29 @@
 {
-  "name": "scenario_3",
-  "description": "User-created scenario: scenario_3.",
-  "created_at_local": "2026-12-26T14:00:00-06:00",
-  "created_at_utc": "2026-12-26T20:00:00+00:00",
+  "name": "Atlanta closure with partial service",
+  "description": "Editable synthetic preset: Atlanta closure with partial service.",
+  "created_at_local": "2026-12-29T11:26:53-06:00",
+  "created_at_utc": "2026-12-29T17:26:53+00:00",
   "scenario": {
-    "request": "weather in atlanta is stormy causing delays, and no available flights from chicago to atlanta, and seatle airport closed from 10-12 am local time",
+    "request": "Plan around the ATL closure. Use partial service only if full service is infeasible.",
     "weights": [
-      30.0,
-      20.0,
-      50.0
+      45.0,
+      25.0,
+      30.0
     ],
     "spare_capacity": 0.0,
     "max_stops": 2,
-    "max_hours": 15.0,
-    "connection_hours": 1.25,
-    "closed_airport": "None",
-    "capacity_factor": 0.3,
+    "max_hours": 16.0,
+    "connection_hours": 1.0,
+    "closed_airport": "ATL",
+    "capacity_factor": 1.0,
     "demand_factor": 1.0,
     "allow_partial": true,
     "use_predictions": true,
     "weekend": false,
-    "weather": 0.9,
-    "congestion": 0.85,
-    "fuel_index": 1.15,
-    "llm_provider": "ollama",
+    "weather": 0.5,
+    "congestion": 0.55,
+    "fuel_index": 1.05,
+    "llm_provider": "none",
     "time_limit": 15.0
   },
   "field_guide": {
@@ -243,5 +243,6 @@
         "passengers": 50
       }
     ]
-  }
+  },
+  "is_default": false
 }

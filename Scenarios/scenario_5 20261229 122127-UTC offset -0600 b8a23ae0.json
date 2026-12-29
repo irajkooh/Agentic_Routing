@@ -1,25 +1,28 @@
 {
-  "description": "Weekend forecast with elevated OD demand and predictive cost and delay inputs.",
+  "name": "Weather and airport disruption",
+  "description": "Editable synthetic preset: Weather and airport disruption.",
+  "created_at_local": "2026-12-29T12:21:27-06:00",
+  "created_at_utc": "2026-12-29T18:21:27+00:00",
   "scenario": {
-    "request": "Plan for a high-demand weekend. Balance cost, journey time, and delay risk; serve as many passengers as feasible if full service is impossible.",
+    "request": "weather in atlanta is stormy causing delays, and no available flights from chicago to atlanta, and seattle airport closed from 10-12 am local time.",
     "weights": [
-      40,
-      25,
-      35
+      50.0,
+      30.0,
+      20.0
     ],
-    "spare_capacity": 0.05,
+    "spare_capacity": 0.0,
     "max_stops": 1,
-    "max_hours": 14.0,
+    "max_hours": 12.0,
     "connection_hours": 1.0,
-    "closed_airport": "None",
+    "closed_airport": "ATL",
     "capacity_factor": 1.0,
-    "demand_factor": 1.2,
+    "demand_factor": 1.0,
     "allow_partial": true,
     "use_predictions": true,
-    "weekend": true,
-    "weather": 0.45,
-    "congestion": 0.6,
-    "fuel_index": 1.1,
+    "weekend": false,
+    "weather": 0.9,
+    "congestion": 0.3,
+    "fuel_index": 1.0,
     "llm_provider": "none",
     "time_limit": 15.0
   },
@@ -94,16 +97,8 @@
     }
   },
   "input_data": {
-    "source": "Data/Synthetic/flights.csv and Data/Synthetic/demand.csv; edit these rows for this scenario.",
+    "source": "Saved from the Optimize tab using the current editable inputs.",
     "flights": [
-      {
-        "origin": "ORD",
-        "destination": "ATL",
-        "capacity": 180,
-        "cost": 90.0,
-        "hours": 2.0,
-        "risk": 0.3
-      },
       {
         "origin": "ORD",
         "destination": "DFW",
@@ -241,8 +236,5 @@
       }
     ]
   },
-  "name": "High demand weekend",
-  "is_default": false,
-  "created_at_local": "2026-12-24T11:24:26-06:00",
-  "created_at_utc": "2026-12-24T17:24:26+00:00"
+  "is_default": false
 }

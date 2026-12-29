@@ -1,25 +1,28 @@
 {
-  "description": "Severe weather and congestion with explicitly authorized partial-service recovery.",
+  "name": "High demand weekend",
+  "description": "Editable synthetic preset: High demand weekend.",
+  "created_at_local": "2026-12-29T11:23:37-06:00",
+  "created_at_utc": "2026-12-29T17:23:37+00:00",
   "scenario": {
-    "request": "Model severe weather and congestion. Preserve feasible service and prioritize passengers if full service cannot be routed.",
+    "request": "Plan for a high-demand weekend. Balance cost, journey time, and delay risk; serve as many passengers as feasible if full service is impossible.",
     "weights": [
-      30,
-      20,
-      50
+      40.0,
+      25.0,
+      35.0
     ],
-    "spare_capacity": 0.0,
-    "max_stops": 2,
-    "max_hours": 15.0,
-    "connection_hours": 1.25,
+    "spare_capacity": 0.05,
+    "max_stops": 1,
+    "max_hours": 14.0,
+    "connection_hours": 1.0,
     "closed_airport": "None",
-    "capacity_factor": 0.3,
-    "demand_factor": 1.0,
+    "capacity_factor": 1.0,
+    "demand_factor": 1.2,
     "allow_partial": true,
     "use_predictions": true,
-    "weekend": false,
-    "weather": 0.9,
-    "congestion": 0.85,
-    "fuel_index": 1.15,
+    "weekend": true,
+    "weather": 0.45,
+    "congestion": 0.6,
+    "fuel_index": 1.1,
     "llm_provider": "none",
     "time_limit": 15.0
   },
@@ -94,7 +97,7 @@
     }
   },
   "input_data": {
-    "source": "Data/Synthetic/flights.csv and Data/Synthetic/demand.csv; edit these rows for this scenario.",
+    "source": "Saved from the Optimize tab using the current editable inputs.",
     "flights": [
       {
         "origin": "ORD",
@@ -241,8 +244,5 @@
       }
     ]
   },
-  "name": "Weather disruption",
-  "is_default": false,
-  "created_at_local": "2026-12-24T11:24:26-06:00",
-  "created_at_utc": "2026-12-24T17:24:26+00:00"
+  "is_default": false
 }

@@ -1,28 +1,28 @@
 {
-  "name": "scenario_4",
-  "description": "User-created scenario: scenario_4.",
-  "created_at_local": "2026-12-27T13:04:59-06:00",
-  "created_at_utc": "2026-12-27T19:04:59+00:00",
+  "name": "Weather disruption",
+  "description": "Editable synthetic preset: Weather disruption.",
+  "created_at_local": "2026-12-29T11:25:29-06:00",
+  "created_at_utc": "2026-12-29T17:25:29+00:00",
   "scenario": {
-    "request": "Plan for a high-demand weekend. Balance cost, journey time, and delay risk; serve as many passengers as feasible if full service is impossible.",
+    "request": "Model severe weather and congestion. Preserve feasible service and prioritize passengers if full service cannot be routed.",
     "weights": [
-      40.0,
-      25.0,
-      35.0
+      30.0,
+      20.0,
+      50.0
     ],
-    "spare_capacity": 0.05,
-    "max_stops": 1,
-    "max_hours": 14.0,
-    "connection_hours": 1.0,
+    "spare_capacity": 0.0,
+    "max_stops": 2,
+    "max_hours": 15.0,
+    "connection_hours": 1.25,
     "closed_airport": "None",
-    "capacity_factor": 1.0,
-    "demand_factor": 1.2,
+    "capacity_factor": 0.3,
+    "demand_factor": 1.0,
     "allow_partial": true,
     "use_predictions": true,
-    "weekend": true,
-    "weather": 0.45,
-    "congestion": 0.6,
-    "fuel_index": 1.1,
+    "weekend": false,
+    "weather": 0.9,
+    "congestion": 0.85,
+    "fuel_index": 1.15,
     "llm_provider": "none",
     "time_limit": 15.0
   },
@@ -243,5 +243,6 @@
         "passengers": 50
       }
     ]
-  }
+  },
+  "is_default": false
 }

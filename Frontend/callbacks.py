@@ -9,11 +9,18 @@ from Agents.tools import solve_routing
 from Helpers.data_loader import load_inputs
 from Helpers.export_utils import export_solution
 from Frontend.visualizations import network_plot,capacity_plot
-from Helpers.plot_manager import save_run_plots
-from Helpers.run_history import OPTIMIZED_RUNS_ROOT, list_saved_runs, load_run_details, latest_run_for_scenario
+from Helpers.plot_manager import (
+    save_run_plots, _comparison_figure, _model_figure, comparison_table_rows,
+)
+from Backend.baseline_engine import shortest_hop_first, compare_allocations
+from Helpers.run_history import (
+    OPTIMIZED_RUNS_ROOT, ALL_RUNS_VALUE, list_saved_runs,
+    run_management_choices, load_run_details, load_run_plot, latest_run_for_scenario,
+)
 from Helpers.scenario_profiles import (
     list_scenario_profiles,
     load_scenario_profile,
+    scenario_profile_match,
     save_scenario_profile,
     scenario_to_control_values,
 )
@@ -389,10 +396,27 @@ def load_scenario_preset(name):
             "",
             "Preset selected. Convert its planning note to create a fresh JSON draft.",
             None,
-            gr.update(choices=list_saved_runs(),value=matching_run),
+            gr.update(choices=run_management_choices(list_saved_runs()),
+                      value=matching_run),
         )
     except (ValueError,ValidationError,TypeError,KeyError) as exc:
         raise gr.Error(str(exc)[:600]) from exc
+
+
+def load_selected_scenario_preset(name,delete_mode=False):
+    """Load a preset, or clear a stale browser selection after that file was removed."""
+    choices=list_scenario_profiles()
+    if name not in choices:
+        return (*([gr.update() for _ in range(32)]),
+                gr.update(choices=choices,value=None))
+    values=list(load_scenario_preset(name))
+    matching_run=latest_run_for_scenario(name)
+    values[31]=gr.update(
+        choices=run_management_choices(list_saved_runs()),
+        multiselect=delete_mode is True,
+        value=[matching_run] if delete_mode and matching_run else matching_run,
+    )
+    return (*values,gr.update(choices=choices,value=name))
 
 
 def save_dashboard_scenario(name,request,cost,time,risk,spare,max_stops,max_hours,connection,
@@ -436,6 +460,8 @@ def save_dashboard_scenario(name,request,cost,time,risk,spare,max_stops,max_hour
 def load_run_workspace(run_id,selected_profile=None):
     """Load one saved run consistently into every tab that displays its data."""
     if not run_id:
+        scenario_choices=list_scenario_profiles()
+        active_profile=selected_profile if selected_profile in scenario_choices else None
         if selected_profile:
             context=(f"### Active scenario preset: `{selected_profile}`\n"
                      "No matching saved run exists. Run-specific results, agent details, and the optimized network are clear. Apply this scenario and optimize to create its run.")
@@ -448,9 +474,10 @@ def load_run_workspace(run_id,selected_profile=None):
         return (
             context,context,context,context,context,context,context,context,
             "### No saved run selected", "Select a saved run to view its results.", "", "",
-        pd.DataFrame(columns=ROUTE_COLUMNS),None,None,"",
+            pd.DataFrame(columns=ROUTE_COLUMNS),None,None,"",
+        None,pd.DataFrame(columns=["Metric","Baseline","Optimized","Change"]),None,"",
         None,None,None,None,None,
-        gr.update(),*([gr.update() for _ in range(18)]),
+        gr.update(choices=scenario_choices,value=active_profile),*([gr.update() for _ in range(18)]),
         gr.update(),gr.update(),"",False,
         "Select a saved run to view its saved scenario JSON.",
         "🔒 **Not ready:** convert the planning note, review the JSON, then apply it.",
@@ -471,6 +498,7 @@ def load_run_workspace(run_id,selected_profile=None):
     flights=pd.DataFrame(input_data.get("flights",[]),columns=["origin","destination","capacity","cost","hours","risk"])
     validation=report_data.get("validation",{})
     solution=report_data.get("solution",{})
+    comparison=report_data.get("comparison")
     airport_data,_,_=load_inputs()
     loads={row["flight"]:row["used"] for row in validation.get("capacity",[])}
     plan=report_data.get("plan","")
@@ -505,9 +533,15 @@ def load_run_workspace(run_id,selected_profile=None):
         plan,log,details[1],network_plot(airport_data,flights.to_dict("records"),loads),
         capacity_plot(validation.get("capacity",[])),
         json.dumps(validation,ensure_ascii=False,indent=2),
+        _comparison_figure({"comparison":comparison}) if comparison else None,
+        pd.DataFrame(comparison_table_rows(comparison),columns=["Metric","Baseline","Optimized","Change"])
+        if comparison else pd.DataFrame(columns=["Metric","Baseline","Optimized","Change"]),
+        _model_figure({"scenario":scenario}) if scenario.use_predictions else None,
+        ("Model performance was not generated because prediction mode was OFF; model checks and evaluation were skipped."
+         if not scenario.use_predictions else ""),
         file_by_name.get("route_allocations.csv"),file_by_name.get("routing_report.json"),
         file_by_name.get("plots.zip"),file_by_name.get("execution.log"),file_by_name.get("scenario.json"),
-        gr.update(value=profile_name),*scenario_to_control_values(scenario)[:-1],
+        gr.update(choices=list_scenario_profiles(),value=profile_name),*scenario_to_control_values(scenario)[:-1],
         demand,flights,"",False,
         "Loaded the selected run's scenario snapshot. Convert and apply a fresh draft before optimizing again.",
         "🔒 **Not ready:** review a fresh conversion and apply it before optimizing.",
@@ -520,6 +554,21 @@ def load_run_workspace(run_id,selected_profile=None):
         details[4],details[5],gr.update(choices=details[6]["choices"],value=None),None,
         settings_context,
     )
+
+def load_run_selection(selected_runs,selected_profile=None):
+    """Show run details only when exactly one saved run is selected."""
+    selected=selected_runs if isinstance(selected_runs,list) else ([selected_runs] if selected_runs else [])
+    if len(selected)!=1 or selected[0]==ALL_RUNS_VALUE:
+        return load_run_workspace(None,selected_profile)
+    return load_run_workspace(selected[0],selected_profile)
+
+
+def load_selected_run_plot(selected_runs,plot_name):
+    selected=selected_runs if isinstance(selected_runs,list) else ([selected_runs] if selected_runs else [])
+    if len(selected)!=1 or selected[0]==ALL_RUNS_VALUE:
+        return None
+    return load_run_plot(selected[0],plot_name)
+
 
 def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,connection,
                 closed,cap_factor,demand_factor,partial,predictions,weekend,weather,congestion,fuel,time_limit,provider,
@@ -538,17 +587,20 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
         from Frontend.settings import allowed_providers
         if provider not in allowed_providers():
             raise ValueError("LLM provider is not configured on this server")
-        profile_info={"name":"custom","matches_preset":False}
-        if scenario_profile:
-            try:
-                preset=load_scenario_profile(scenario_profile)["scenario"]
-            except ValueError:
-                preset=None
-            profile_info={"name":scenario_profile,
-                          "matches_preset":preset is not None and
-                          scenario.model_dump(exclude={"llm_provider"})==preset.model_dump(exclude={"llm_provider"})}
-        state=solve_routing(scenario,flights.to_dict("records"),demand.to_dict("records"),
+        flight_records=flights.to_dict("records")
+        demand_records=demand.to_dict("records")
+        profile_info=scenario_profile_match(
+            scenario_profile,scenario,flight_records,demand_records
+        ) if scenario_profile else scenario_profile_match(
+            "custom",scenario,flight_records,demand_records
+        )
+        state=solve_routing(scenario,flight_records,demand_records,
                             scenario_profile=profile_info)
+        if state.get("validation",{}).get("valid"):
+            baseline_allocations=shortest_hop_first(state["routes"],state["demand"],state["flights"])
+            state["comparison"]=compare_allocations(
+                state["solution"].get("allocations",[]),baseline_allocations,state["demand"]
+            )
         if scenario.use_predictions and isinstance(model_preparation,dict):
             from Backend.model_store import MODEL_SPECS, model_details
             prepared={}
@@ -604,11 +656,18 @@ def run_routing(request,demand,flights,cost,time,risk,spare,max_stops,max_hours,
             raise
         run_id=state["exports"]["run_id"]
         saved_runs=list_saved_runs()
+        comparison=state.get("comparison")
         return (report,metrics,state["plan"],"\n".join(state["execution_log"]),
                 table,network_plot(airports,state["flights"],load),capacity_plot(safe_caps),
-                json.dumps(v,ensure_ascii=False,indent=2),csv_path,json_path,
+                json.dumps(v,ensure_ascii=False,indent=2),
+                _comparison_figure(state) if comparison else None,
+                pd.DataFrame(comparison_table_rows(comparison),columns=["Metric","Baseline","Optimized","Change"])
+                if comparison else pd.DataFrame(columns=["Metric","Baseline","Optimized","Change"]),
+                _model_figure({"scenario":scenario}) if scenario.use_predictions else None,
+                ("Model performance was not generated because prediction mode was OFF; model checks and evaluation were skipped."
+                 if not scenario.use_predictions else ""),
+                csv_path,json_path,
                 str(plot_zip),state["exports"]["log"],state["exports"]["scenario"],
-                gr.update(choices=saved_runs,value=run_id),
-                gr.update(choices=saved_runs,value=[]))
+                gr.update(choices=run_management_choices(saved_runs),value=[run_id]))
     except (ValueError,ValidationError,TypeError,KeyError) as exc:
         raise gr.Error(str(exc)[:600]) from exc

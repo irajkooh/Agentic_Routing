@@ -1,5 +1,5 @@
 {
-  "plan": "Use the explicit scenario controls to optimize the synthetic network.",
+  "plan": "Using explicit scenario controls. Natural-language note: atlanta airport stormy. serve all passengers",
   "solution": {
     "status": "OPTIMAL",
     "allocations": [
@@ -12,10 +12,10 @@
           "DFW",
           "LAX"
         ],
-        "cost": 250.0,
+        "cost": 256.59000000000003,
         "hours": 6.5,
-        "risk": 0.2,
-        "score": 0.4325,
+        "risk": 0.822,
+        "score": 0.4896476666666667,
         "legs": [
           [
             "ORD",
@@ -26,7 +26,7 @@
             "LAX"
           ]
         ],
-        "passengers": 90
+        "passengers": 100
       },
       {
         "route_id": 1,
@@ -37,10 +37,10 @@
           "DFW",
           "SFO"
         ],
-        "cost": 260.0,
+        "cost": 266.76,
         "hours": 7.0,
-        "risk": 0.25,
-        "score": 0.4600000000000001,
+        "risk": 0.8485,
+        "score": 0.5131923333333334,
         "legs": [
           [
             "ORD",
@@ -51,32 +51,7 @@
             "SFO"
           ]
         ],
-        "passengers": 30
-      },
-      {
-        "route_id": 2,
-        "origin": "ORD",
-        "destination": "SEA",
-        "path": [
-          "ORD",
-          "DFW",
-          "SEA"
-        ],
-        "cost": 280.0,
-        "hours": 7.5,
-        "risk": 0.30000000000000004,
-        "score": 0.49750000000000005,
-        "legs": [
-          [
-            "ORD",
-            "DFW"
-          ],
-          [
-            "DFW",
-            "SEA"
-          ]
-        ],
-        "passengers": 60
+        "passengers": 80
       },
       {
         "route_id": 3,
@@ -87,10 +62,10 @@
           "DFW",
           "LAX"
         ],
-        "cost": 290.0,
+        "cost": 297.27,
         "hours": 8.0,
-        "risk": 0.25,
-        "score": 0.515,
+        "risk": 0.8485,
+        "score": 0.5614846666666667,
         "legs": [
           [
             "JFK",
@@ -101,7 +76,7 @@
             "LAX"
           ]
         ],
-        "passengers": 100
+        "passengers": 87
       },
       {
         "route_id": 4,
@@ -112,10 +87,10 @@
           "DFW",
           "SFO"
         ],
-        "cost": 300.0,
+        "cost": 307.44,
         "hours": 8.5,
-        "risk": 0.3,
-        "score": 0.5425,
+        "risk": 0.875,
+        "score": 0.5850293333333334,
         "legs": [
           [
             "JFK",
@@ -126,7 +101,32 @@
             "SFO"
           ]
         ],
-        "passengers": 100
+        "passengers": 51
+      },
+      {
+        "route_id": 5,
+        "origin": "JFK",
+        "destination": "SEA",
+        "path": [
+          "JFK",
+          "DFW",
+          "SEA"
+        ],
+        "cost": 327.78,
+        "hours": 9.0,
+        "risk": 0.9017999999999999,
+        "score": 0.617772,
+        "legs": [
+          [
+            "JFK",
+            "DFW"
+          ],
+          [
+            "DFW",
+            "SEA"
+          ]
+        ],
+        "passengers": 62
       },
       {
         "route_id": 6,
@@ -137,10 +137,10 @@
           "DFW",
           "LAX"
         ],
-        "cost": 300.0,
+        "cost": 307.44,
         "hours": 8.0,
-        "risk": 0.25,
-        "score": 0.525,
+        "risk": 0.8485,
+        "score": 0.5706376666666667,
         "legs": [
           [
             "BOS",
@@ -151,7 +151,7 @@
             "LAX"
           ]
         ],
-        "passengers": 30
+        "passengers": 33
       },
       {
         "route_id": 7,
@@ -162,10 +162,10 @@
           "DFW",
           "SFO"
         ],
-        "cost": 310.0,
+        "cost": 317.61,
         "hours": 8.5,
-        "risk": 0.3,
-        "score": 0.5525,
+        "risk": 0.875,
+        "score": 0.5941823333333334,
         "legs": [
           [
             "BOS",
@@ -176,7 +176,7 @@
             "SFO"
           ]
         ],
-        "passengers": 70
+        "passengers": 69
       },
       {
         "route_id": 8,
@@ -187,10 +187,10 @@
           "DFW",
           "SEA"
         ],
-        "cost": 330.0,
+        "cost": 337.95,
         "hours": 9.0,
-        "risk": 0.35,
-        "score": 0.59,
+        "risk": 0.9017999999999999,
+        "score": 0.626925,
         "legs": [
           [
             "BOS",
@@ -201,7 +201,7 @@
             "SEA"
           ]
         ],
-        "passengers": 50
+        "passengers": 48
       }
     ],
     "partial": true,
@@ -211,11 +211,11 @@
     "valid": true,
     "errors": [],
     "served": 530,
-    "demand": 800,
-    "unserved": 270,
-    "total_cost": 153300.0,
+    "demand": 802,
+    "unserved": 272,
+    "total_cost": 157146.3,
     "mean_hours": 7.89,
-    "expected_delayed_legs": 144.5,
+    "expected_delayed_legs": 456.1,
     "capacity": [
       {
         "flight": "ORD → ATL",
@@ -294,34 +294,43 @@
       {
         "origin": "ORD",
         "destination": "LAX",
-        "unserved": 30
+        "unserved": 22
       },
       {
         "origin": "ORD",
+        "destination": "SEA",
+        "unserved": 59
+      },
+      {
+        "origin": "JFK",
+        "destination": "LAX",
+        "unserved": 66
+      },
+      {
+        "origin": "JFK",
         "destination": "SFO",
         "unserved": 50
       },
       {
         "origin": "JFK",
-        "destination": "LAX",
-        "unserved": 50
-      },
-      {
-        "origin": "JFK",
         "destination": "SEA",
-        "unserved": 90
+        "unserved": 28
       },
       {
         "origin": "BOS",
         "destination": "LAX",
-        "unserved": 50
+        "unserved": 47
       }
     ]
   },
   "execution_log": [
+    "Prediction mode: ON. Predictions were turned on because weather severity is 0.9 (default 0.3), congestion is 0.55 (default 0.3), fuel index is 1.05 (default 1.0). The synthetic models estimate demand, cost, and risk from the editable tables and these scenario settings before route optimization.",
+    "Trainer: Demand loaded — training data unchanged or within drift thresholds (release synthetic-20261229T172423Z-2a8dbc8d).",
+    "Trainer: Risk loaded — training data unchanged or within drift thresholds (release synthetic-20261229T172423Z-ebba5a33).",
+    "Trainer: Cost loaded — training data unchanged or within drift thresholds (release synthetic-20261229T172423Z-d9e05568).",
     "Supervisor: accepted explicit objectives and constraints.",
     "Cost: incremental per-passenger costs prepared.",
-    "Demand: 800 passengers.",
+    "Demand: 802 passengers.",
     "Network: 8 airports, 6 available edges.",
     "Risk: flight delay probabilities prepared.",
     "Routing: 9 feasible candidate paths.",
@@ -333,10 +342,148 @@
     "Validation: PASS, 0 findings.",
     "Report: validated results returned."
   ],
-  "final_report": "### Validated optimal routing solution\n**530 / 800 passengers served** · 270 unserved · **$153,300.00** cost · 7.89 h average journey.\n\nThe solver proved optimality for the rounded weighted objective. Partial-service recovery was explicitly enabled.",
+  "final_report": "### Validated optimal routing solution\n**530 / 802 passengers served** · 272 unserved · **$157,146.30** cost · 7.89 h average journey.\n\nThe solver proved optimality for the rounded weighted objective. Partial-service recovery was explicitly enabled.",
+  "comparison": {
+    "baseline_policy": "Shortest-hop-first, in demand row order, with shared flight capacities",
+    "baseline": {
+      "served": 469,
+      "demand": 802,
+      "service_rate_pct": 58.4788029925187,
+      "total_cost": 136531.35,
+      "mean_hours": 7.74,
+      "expected_delayed_legs": 401.09,
+      "weighted_objective": 258.6867
+    },
+    "optimized": {
+      "served": 530,
+      "demand": 802,
+      "service_rate_pct": 66.08478802992519,
+      "total_cost": 157146.3,
+      "mean_hours": 7.89,
+      "expected_delayed_legs": 456.1,
+      "weighted_objective": 296.92893
+    }
+  },
+  "created_at_utc": "2026-12-29T18:48:43.500560+00:00",
+  "run_id": "scenario_6 20261229 124843-UTC offset -0600-optimization b312dca8",
+  "scenario": {
+    "request": "atlanta airport stormy. serve all passengers",
+    "weights": [
+      45.0,
+      25.0,
+      30.0
+    ],
+    "spare_capacity": 0.0,
+    "max_stops": 2,
+    "max_hours": 16.0,
+    "connection_hours": 1.0,
+    "closed_airport": "ATL",
+    "capacity_factor": 1.0,
+    "demand_factor": 1.0,
+    "allow_partial": true,
+    "use_predictions": true,
+    "weekend": false,
+    "weather": 0.9,
+    "congestion": 0.55,
+    "fuel_index": 1.05,
+    "llm_provider": "none",
+    "time_limit": 15.0
+  },
+  "scenario_profile": {
+    "name": "scenario_6 20261229 124815-UTC offset -0600 5f2a54fe",
+    "display_name": "scenario_6",
+    "matches_preset": false,
+    "settings_match_preset": false,
+    "inputs_match_preset": true
+  },
   "model_preparation": {
-    "prediction_mode": "not recorded in this example",
-    "status": "not recorded",
-    "message": "This static example predates per-run Trainer status. New prediction-ON runs show each approved model loading and verifying in the Optimize tab and execution log; prediction-OFF runs skip model checks."
+    "Demand": {
+      "model": "Demand",
+      "action": "loaded",
+      "reason": "training data unchanged or within drift thresholds",
+      "release_id": "synthetic-20261229T172423Z-2a8dbc8d",
+      "drift": {
+        "available": true,
+        "columns_match": true,
+        "previous_rows": 1350,
+        "current_rows": 1350,
+        "row_count_change_fraction": 0.0,
+        "changed_row_fraction": 0.0,
+        "stats": {
+          "base": {
+            "mean_shift_old_std": 0.0,
+            "std_change_fraction": 0.0
+          },
+          "weekend": {
+            "mean_shift_old_std": 0.0,
+            "std_change_fraction": 0.0
+          },
+          "passengers": {
+            "mean_shift_old_std": 0.0,
+            "std_change_fraction": 0.0
+          }
+        }
+      }
+    },
+    "Risk": {
+      "model": "Risk",
+      "action": "loaded",
+      "reason": "training data unchanged or within drift thresholds",
+      "release_id": "synthetic-20261229T172423Z-ebba5a33",
+      "drift": {
+        "available": true,
+        "columns_match": true,
+        "previous_rows": 1800,
+        "current_rows": 1800,
+        "row_count_change_fraction": 0.0,
+        "changed_row_fraction": 0.0,
+        "stats": {
+          "base_risk": {
+            "mean_shift_old_std": 0.0,
+            "std_change_fraction": 0.0
+          },
+          "weather": {
+            "mean_shift_old_std": 0.0,
+            "std_change_fraction": 0.0
+          },
+          "congestion": {
+            "mean_shift_old_std": 0.0,
+            "std_change_fraction": 0.0
+          },
+          "delayed": {
+            "mean_shift_old_std": 0.0,
+            "std_change_fraction": 0.0
+          }
+        }
+      }
+    },
+    "Cost": {
+      "model": "Cost",
+      "action": "loaded",
+      "reason": "training data unchanged or within drift thresholds",
+      "release_id": "synthetic-20261229T172423Z-d9e05568",
+      "drift": {
+        "available": true,
+        "columns_match": true,
+        "previous_rows": 1800,
+        "current_rows": 1800,
+        "row_count_change_fraction": 0.0,
+        "changed_row_fraction": 0.0,
+        "stats": {
+          "base_cost": {
+            "mean_shift_old_std": 0.0,
+            "std_change_fraction": 0.0
+          },
+          "fuel_index": {
+            "mean_shift_old_std": 0.0,
+            "std_change_fraction": 0.0
+          },
+          "cost": {
+            "mean_shift_old_std": 0.0,
+            "std_change_fraction": 0.0
+          }
+        }
+      }
+    }
   }
 }
