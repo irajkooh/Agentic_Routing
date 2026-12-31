@@ -10,6 +10,7 @@ __pycache__/
 .ruff_cache/
 .gradio/
 .cache/
+/Docs/chroma_vector_store/
 .DS_Store
 /Optimized_Runs/
 # Runtime-trained model artifacts and reports are local state, not release inputs.

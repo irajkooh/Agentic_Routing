@@ -1,4 +1,4 @@
-"""Fresh, file-grounded retrieval over the project's Data and Docs folders."""
+"""File-grounded retrieval over Data/ and Docs/ with a reusable Chroma index."""
 from __future__ import annotations
 
 import hashlib
@@ -9,7 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIRS = (ROOT / "Data", ROOT / "Docs")
-CHROMA_DIR = ROOT / ".cache" / "knowledge_base" / "chroma"
+CHROMA_DIR = ROOT / "Docs" / "chroma_vector_store"
+MANIFEST_PATH = CHROMA_DIR / "source_manifest.json"
 COLLECTION_NAME = "agentic_routing_project_knowledge"
 SUPPORTED_SUFFIXES = {".csv", ".json", ".md", ".txt", ".yaml", ".yml", ".toml", ".mmd", ".html", ".svg", ".pdf"}
 _LOCK = threading.RLock()
@@ -21,6 +22,7 @@ def _source_files() -> list[Path]:
         path for folder in SOURCE_DIRS if folder.is_dir()
         for path in folder.rglob("*")
         if path.is_file() and path.suffix.lower() in SUPPORTED_SUFFIXES
+        and CHROMA_DIR not in path.parents
     }
     # Documentation PDFs are first-class RAG sources. Include every one in Docs,
     # including underscore-prefixed titles, regardless of the generic file list.
@@ -28,8 +30,39 @@ def _source_files() -> list[Path]:
     docs_pdfs = {
         path for path in docs_dir.rglob("*")
         if docs_dir.is_dir() and path.is_file() and path.suffix.lower() == ".pdf"
+        and CHROMA_DIR not in path.parents
     }
     return sorted(supported | docs_pdfs)
+
+
+def _source_fingerprint(files: list[Path] | None = None) -> str:
+    """Hash current source bytes without extracting PDF text or rebuilding vectors."""
+    parts = []
+    for path in files if files is not None else _source_files():
+        try:
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            continue
+        parts.append(path.relative_to(ROOT).as_posix() + ":" + digest)
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
+
+
+def _read_manifest() -> dict | None:
+    try:
+        manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return manifest if isinstance(manifest, dict) else None
+
+
+def _write_manifest(fingerprint: str, document_count: int) -> None:
+    MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
+    temporary = MANIFEST_PATH.with_suffix(".tmp")
+    temporary.write_text(json.dumps({
+        "source_fingerprint": fingerprint,
+        "document_count": document_count,
+    }, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(MANIFEST_PATH)
 
 
 def _extract_text(path: Path) -> list[tuple[str, int | None]]:
@@ -77,20 +110,18 @@ def _chunks(text: str, size: int = 1200, overlap: int = 180) -> list[str]:
     return chunks
 
 
-def _load_documents() -> tuple[str, list[str], list[dict[str, str | int]]]:
-    files = _source_files()
-    fingerprint_parts = []
+def _load_documents(files: list[Path] | None = None) -> tuple[str, list[str], list[dict[str, str | int]]]:
+    files = files if files is not None else _source_files()
+    fingerprint = _source_fingerprint(files)
     documents: list[str] = []
     metadatas: list[dict[str, str | int]] = []
     for path in files:
         relative = path.relative_to(ROOT).as_posix()
         try:
-            content = path.read_bytes()
             source_pages = _extract_text(path)
         except Exception:
             # Ignore unreadable files and continue indexing the remaining sources.
             continue
-        fingerprint_parts.append(relative + ":" + hashlib.sha256(content).hexdigest())
         pieces = []
         for page_text, page_number in source_pages:
             for chunk in _chunks(page_text):
@@ -102,7 +133,6 @@ def _load_documents() -> tuple[str, list[str], list[dict[str, str | int]]]:
                 meta["page"] = page_number
             documents.append(chunk)
             metadatas.append(meta)
-    fingerprint = hashlib.sha256("\n".join(fingerprint_parts).encode("utf-8")).hexdigest()
     return fingerprint, documents, metadatas
 
 
@@ -130,18 +160,27 @@ def _refresh(collection, fingerprint: str, documents: list[str], metadatas: list
 
 
 def retrieve_knowledge(question: str, limit: int = 6) -> list[dict[str, str | float | int]]:
-    """Refresh changed sources, then return the closest project passages."""
+    """Reuse persisted vectors when source hashes match; re-index only on change."""
     question = str(question or "").strip()
     if not question:
         return []
     with _LOCK:
-        fingerprint, documents, metadatas = _load_documents()
+        files = _source_files()
+        fingerprint = _source_fingerprint(files)
         client, collection = _client_collection()
         try:
-            _refresh(collection, fingerprint, documents, metadatas)
-            if not documents:
+            manifest = _read_manifest()
+            count = collection.count()
+            if not (manifest
+                    and manifest.get("source_fingerprint") == fingerprint
+                    and manifest.get("document_count") == count):
+                fingerprint, documents, metadatas = _load_documents(files)
+                _refresh(collection, fingerprint, documents, metadatas)
+                count = collection.count()
+                _write_manifest(fingerprint, count)
+            if not count:
                 return []
-            result = collection.query(query_texts=[question], n_results=min(limit, len(documents)))
+            result = collection.query(query_texts=[question], n_results=min(limit, count))
             found = []
             docs = (result.get("documents") or [[]])[0]
             metas = (result.get("metadatas") or [[]])[0]

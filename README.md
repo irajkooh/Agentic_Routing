@@ -65,10 +65,12 @@ Do not use their predictions for real aviation decisions.
 The default supervisor is deterministic. With a configured Ollama/OpenAI provider, users can
 describe a disruption in ordinary language; the Optimize tab proposes validated settings, removes
 named directed flight legs, and shows warnings for approximations before applying it.
-The Chat tab retrieves current passages from `Data/` and every PDF in `Docs/` using a local
-persistent Chroma vector store. A configured provider answers from those passages, cites the source
-files, and says when the knowledge base does not contain the answer. The index refreshes when source
-files change. Chat is independent of run selection. It keeps recent conversation context in the
+The Chat tab retrieves current passages from `Data/` and every PDF in `Docs/` using the persistent
+Chroma vector store at `Docs/chroma_vector_store/`. It hashes source files to confirm whether the
+saved index is current and reuses it directly when nothing changed; PDF extraction and vector
+rebuilding happen only after a source change. A configured provider answers from retrieved passages,
+cites the source files, and says when the knowledge base does not contain the answer. Chat is
+independent of run selection. It keeps recent conversation context in the
 current UI session to understand follow-up questions; that history is not used as evidence. A
 process-local answer cache reuses matching answers for five minutes, up to 128 entries. **Clear
 conversation** clears the visible conversation and this process's answer cache. If exactly one LLM
@@ -182,7 +184,7 @@ pings the configured Space every 10 minutes; see the deployment guide for its be
 - Backend: schemas, network, routing, optimizer, predictors, validation.
 - Agents: ten LangGraph agents, shared state, tool interface and optional MCP server.
 - LLMs: optional local / cloud supervisor summaries, scenario-to-JSON conversion, and grounded
-  Chat answers. Chroma stores the searchable Data/Docs index under ignored `.cache/`; Chat keeps
+  Chat answers. Chroma stores the searchable Data/Docs index in `Docs/chroma_vector_store/`, which Git ignores. Chat keeps
   recent follow-up context in the current UI session and uses a five-minute, 128-entry process-local
   answer cache.
 - Prompts: the optional supervisor system prompt and default UI request. See [Prompts/README.md](Prompts/README.md).

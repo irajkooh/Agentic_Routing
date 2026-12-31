@@ -33,7 +33,10 @@ from Helpers.scenario_profiles import (
     load_default_scenario_profile,
     scenario_control_values,
 )
-from Frontend.system_chat import FAQS, chat_answer, clear_chat_history, submit_chat_question
+from Frontend.system_chat import (
+    FAQS, begin_chat_question, clear_chat_session, finish_chat_display,
+    stream_finish_chat_question,
+)
 from Helpers.run_history import (
     OPTIMIZED_RUNS_ROOT,
     delete_button_state,
@@ -159,8 +162,12 @@ def create_ui():
                 chatbot=gr.Chatbot(type="messages",height=420,
                     value=[{"role":"assistant","content":"Hi! Ask me about the agents, scenarios, optimization, predictions, or saved results."}],
                     elem_id="system-help-chat",allow_tags=False)
+                chat_pending=gr.State(None)
+                chat_memory=gr.State(
+                    [{"role":"assistant","content":"Hi! Ask me about the agents, scenarios, optimization, predictions, or saved results."}])
                 with gr.Row():
-                    chat_input=gr.Textbox(label="Ask a system question",placeholder="Type a question about this pilot…",scale=5)
+                    chat_input=gr.Textbox(label="Ask a system question",placeholder="Type a question about this pilot…",scale=5,
+                                          elem_id="chat-question-input")
                     chat_send=gr.Button("Ask",variant="primary",scale=1)
                     with gr.Column(scale=2):
                         clear_chat=gr.Button("Clear conversation")
@@ -363,9 +370,39 @@ def create_ui():
                      profile,
                      run_summary,run_routes,run_report,run_scenario,run_log,run_files,run_plot_select,run_plot_file],
             queue=False).then(load_run_selection,inputs=[run_select,profile],outputs=workspace_outputs,queue=False)
-        chat_input.submit(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=True)
-        chat_send.click(submit_chat_question,inputs=[chat_input,chatbot,provider],outputs=[chat_input,chatbot],queue=True)
-        clear_chat.click(clear_chat_history,outputs=chatbot,queue=False)
+        chat_submit_outputs=[chat_input,chatbot,chat_pending,chat_memory,chat_send]
+        chat_stream_outputs=[chatbot,chat_pending,chat_memory,chat_input]
+        chat_thinking_js="""(question, history) => {
+            if (String(question || "").trim()) {
+                const field = document.querySelector("#chat-question-input textarea, #chat-question-input input");
+                if (field) {
+                    field.setAttribute("aria-busy", "true");
+                    field.value = "Thinking...";
+                }
+            }
+            return [question, history];
+        }"""
+        chat_finished_js="""() => {
+            const field = document.querySelector("#chat-question-input textarea, #chat-question-input input");
+            field?.removeAttribute("aria-busy");
+            return [];
+        }"""
+        # Gradio's default progress overlay covers the question field while
+        # waiting for the first token. The field itself provides that feedback.
+        chat_triggers = [(chat_input.submit, chat_input), (chat_send.click, chat_input)]
+        chat_triggers.extend((button.click, button) for button in faq_buttons)
+        for trigger, question_source in chat_triggers:
+            trigger(
+                begin_chat_question, inputs=[question_source, chat_memory], outputs=chat_submit_outputs,
+                queue=False, js=chat_thinking_js, show_progress="hidden",
+            ).then(
+                stream_finish_chat_question, inputs=[chat_pending, provider], outputs=chat_stream_outputs,
+                queue=True, show_progress="hidden",
+            ).then(
+                finish_chat_display, outputs=[chat_input, chat_send], queue=False,
+                js=chat_finished_js, show_progress="hidden",
+            )
+        clear_chat.click(clear_chat_session,outputs=[chatbot,chat_memory],queue=False)
         copy_chat_js="""async (messages) => {
             const contentText = (content) => {
                 if (typeof content === "string") return content;
@@ -404,12 +441,6 @@ def create_ui():
             }
         }"""
         copy_chat.click(None,inputs=chatbot,outputs=copy_chat_status,js=copy_chat_js,queue=False)
-        def faq_handler(question):
-            def respond(history,selected_provider):
-                return chat_answer(question,history,selected_provider)
-            return respond
-        for faq,button in zip(FAQS,faq_buttons):
-            button.click(faq_handler(faq["question"]),inputs=[chatbot,provider],outputs=chatbot,queue=True)
         disable_optimize_js="""(...values) => {
             const root = document.getElementById("optimize-routing");
             const button = root?.matches("button") ? root : root?.querySelector("button");

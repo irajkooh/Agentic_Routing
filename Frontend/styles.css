@@ -75,3 +75,11 @@
 #workflow-toggle input[type="checkbox"]:focus-visible {outline: 3px solid #60a5fa; outline-offset: 3px;}
 .mermaid-diagram {background:#fff; border-radius:12px; overflow:auto; padding:16px; text-align:center;}
 .mermaid-diagram svg {max-width:100%; height:auto; min-width:300px; width:720px;}
+#chat-question-input [aria-busy="true"]:not(:placeholder-shown),
+#chat-question-input input:disabled:not(:placeholder-shown),
+#chat-question-input textarea:disabled:not(:placeholder-shown) {
+  color: #2563eb !important;
+  -webkit-text-fill-color: #2563eb !important;
+  font-weight: 700 !important;
+  opacity: 1 !important;
+}

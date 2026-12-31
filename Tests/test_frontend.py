@@ -46,6 +46,9 @@ def test_gradio_controls():
     profile=next(c for c in components if c["props"].get("elem_id")=="scenario-profile")
     scenario_json=next(c for c in components if c["props"].get("elem_id")=="scenario-json-editor")
     chat=next(c for c in components if c["props"].get("elem_id")=="system-help-chat")
+    chat_submit=next(d for d in cfg["dependencies"] if d.get("api_name")=="begin_chat_question")
+    chat_memory=next(c for c in components if c["type"]=="state" and c["id"] in chat_submit["inputs"])
+    chat_question=next(c for c in components if c["props"].get("elem_id")=="chat-question-input")
     copy_chat=next(c for c in components if c["props"].get("elem_id")=="copy-conversation-button")
     report_view=next(c for c in components if c["props"].get("elem_id")=="run-report-view")
     scenario_view=next(c for c in components if c["props"].get("elem_id")=="run-scenario-view")
@@ -77,6 +80,7 @@ def test_gradio_controls():
     assert 'width: min(1320px, calc(100vw - 48px))' in styles
     assert 'width: 100% !important;' in styles
     assert 'height: auto !important;' in styles and 'overflow: visible !important;' in styles
+    assert "#chat-question-input input:disabled" in styles and "#2563eb" in styles
     assert panel["props"]["visible"] is True
     run=next(c for c in components if c["props"].get("value")=="Optimize routing")
     assert run["props"]["interactive"] is False
@@ -126,6 +130,9 @@ def test_gradio_controls():
     assert len([c for c in components if c["props"].get("elem_id","").startswith("system-faq-")])==10
     assert any(c["props"].get("label")=="Scenario field guide" for c in components)
     assert chat["props"]["type"]=="messages"
+    assert chat_memory["id"] in chat_submit["inputs"]
+    assert chat["id"] not in chat_submit["inputs"]
+    assert chat_memory["id"] in chat_submit["outputs"]
     copy_event=next(d for d in cfg["dependencies"] if (copy_chat["id"],"click") in d.get("targets",[]))
     assert copy_event.get("inputs")==[chat["id"]]
     assert "navigator.clipboard.writeText(transcript)" in copy_event.get("js","")
@@ -192,10 +199,41 @@ def test_gradio_controls():
     assert chat_context["id"] not in workspace_event["outputs"]
     chat_send=next(c for c in components if c["props"].get("value")=="Ask")
     chat_send_event=next(d for d in cfg["dependencies"] if (chat_send["id"],"click") in d.get("targets",[]))
-    assert chat_send_event.get("queue") is True
+    assert chat_send_event.get("api_name").startswith("begin_chat_question")
+    assert chat_send_event.get("queue") is False
+    assert "field.value = \"Thinking...\"" in chat_send_event.get("js", "")
+    assert "dispatchEvent" not in chat_send_event.get("js", "")
+    assert "field.disabled" not in chat_send_event.get("js", "")
+    assert chat["id"] in chat_send_event["outputs"]
+    assert chat_memory["id"] in chat_send_event["outputs"]
+    assert chat_question["id"] in chat_send_event["outputs"]
+    chat_submit_event=next(d for d in cfg["dependencies"] if (chat_question["id"],"submit") in d.get("targets",[]))
+    assert "field.value = \"Thinking...\"" in chat_submit_event.get("js", "")
+    assert not any(c["props"].get("elem_id")=="chat-thinking-status" for c in components)
+    answer_event=next(d for d in cfg["dependencies"] if d.get("trigger_after")==chat_send_event["id"])
+    assert answer_event.get("api_name").startswith("stream_finish_chat_question")
+    assert answer_event.get("queue") is True
+    assert chat_memory["id"] in answer_event["outputs"]
+    assert chat_question["id"] in answer_event["outputs"]
+    finish_event=next(d for d in cfg["dependencies"] if d.get("trigger_after")==answer_event["id"])
+    assert finish_event.get("api_name").startswith("finish_chat_display")
+    assert finish_event.get("queue") is False
+    assert finish_event.get("outputs")==[chat_question["id"],chat_send["id"]]
+    # A full Gradio progress overlay hides the textbox even while its value
+    # is still "Thinking...". Check every way of asking a question.
+    triggers = [(chat_question["id"], "submit"), (chat_send["id"], "click")]
+    triggers.extend((c["id"], "click") for c in components
+                    if c["props"].get("elem_id", "").startswith("system-faq-"))
+    for trigger in triggers:
+        start = next(d for d in cfg["dependencies"] if trigger in d["targets"])
+        stream = next(d for d in cfg["dependencies"] if d.get("trigger_after") == start["id"])
+        finish = next(d for d in cfg["dependencies"] if d.get("trigger_after") == stream["id"])
+        for event in (start, stream, finish):
+            assert event["show_progress"] == "hidden", (trigger, event["api_name"])
     clear_chat=next(c for c in components if c["props"].get("value")=="Clear conversation")
     clear_event=next(d for d in cfg["dependencies"] if (clear_chat["id"],"click") in d.get("targets",[]))
     assert chat["id"] in clear_event.get("outputs",[])
+    assert chat_memory["id"] in clear_event.get("outputs",[])
     chat_help=next(c for c in components if c["type"]=="markdown" and "Chat remembers recent messages" in str(c["props"].get("value","")))
     assert "short-lived answer cache" in chat_help["props"]["value"]
     for component_id in (workflow_context["id"],workspace_context["id"],settings_context["id"],report_view["id"],
